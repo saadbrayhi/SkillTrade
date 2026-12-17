@@ -1,5 +1,6 @@
 "use client";
 
+import { isSafeChatAttachment } from "@/lib/chat-attachment";
 import React, { useState, useEffect, useRef } from "react";
 import {
     Dialog,
@@ -23,12 +24,12 @@ interface Message {
     content: string;
     senderId: string;
     createdAt: Date;
-    mediaUrl?: string;
-    mediaType?: string;
+    mediaUrl: string | null;
+    mediaType: string | null;
     isRead: boolean;
     receiverId: string;
     sender: {
-        name: string;
+        name: string | null;
     };
 }
 
@@ -40,7 +41,7 @@ const MessageItem = React.memo(({ msg, isMe, showAvatar, onViewImage }: { msg: M
                 <div className="w-8 h-8 flex-shrink-0">
                     {showAvatar ? (
                         <Avatar className="w-8 h-8 border border-border shadow-sm">
-                            <AvatarFallback className="text-[10px] font-bold bg-muted">{msg.sender.name.charAt(0)}</AvatarFallback>
+                            <AvatarFallback className="text-[10px] font-bold bg-muted">{msg.sender.name?.charAt(0) || "?"}</AvatarFallback>
                         </Avatar>
                     ) : <div className="w-8" />}
                 </div>
@@ -126,7 +127,7 @@ export function ChatModal({
     const fetchMessages = async () => {
         try {
             const data = await getSwapMessages(swapId);
-            const newMessages = data as unknown as Message[];
+            const newMessages = data;
 
             // Check for new messages from others to play sound
             if (isOpen && newMessages.length > lastMessageCount.current) {
@@ -140,7 +141,7 @@ export function ChatModal({
             setMessages(newMessages);
 
             // Mark as read when fetching if any are unread for us
-            const hasUnread = data.some((m: any) => m.receiverId === currentUserId && !m.isRead);
+            const hasUnread = data.some((m) => m.receiverId === currentUserId && !m.isRead);
             if (hasUnread) {
                 await markMessagesAsRead(swapId);
             }
@@ -191,6 +192,11 @@ export function ChatModal({
             if (file.type.startsWith("image/")) type = "IMAGE";
             else if (file.type.startsWith("video/")) type = "VIDEO";
 
+            if (!isSafeChatAttachment(url, type)) {
+                alert("Choose a supported image, video, PDF, or document.");
+                return;
+            }
+
             setAttachment({ url, type, name: file.name });
         };
         reader.readAsDataURL(file);
@@ -212,8 +218,8 @@ export function ChatModal({
             setNewMessage("");
             setAttachment(null);
             await fetchMessages();
-        } catch (error) {
-            console.error("Failed to send message", error);
+        } catch {
+            console.error("Failed to send message.");
         } finally {
             setLoading(false);
         }

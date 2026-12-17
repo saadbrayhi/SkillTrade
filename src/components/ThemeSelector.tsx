@@ -16,7 +16,7 @@ import {
     Sparkles,
     Wand2,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useClientReady } from "@/hooks/use-client-ready";
 
 interface ThemeOption {
     value: Theme;
@@ -67,11 +67,7 @@ interface ThemeSelectorProps {
 export function ThemeSelector({ align = 'end' }: ThemeSelectorProps) {
     const { theme, setTheme, accentColor, setAccentColor } = useTheme();
     const { playSound } = useAudioContext();
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useClientReady();
 
     const currentTheme = themeOptions.find(opt => opt.value === theme) || themeOptions[0];
 

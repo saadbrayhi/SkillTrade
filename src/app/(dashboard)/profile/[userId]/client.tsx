@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import styles from "./Profile.module.css";
 import {
     ArrowLeft, Settings, Star, CheckCircle, Award, Briefcase, Phone,
-    Upload, Loader2, Plus, X, AlertTriangle, MessageSquare, Zap, Trophy, Shield, Medal, Quote, Share2, Check
+    Upload, Loader2, Plus, X, MessageSquare, Zap, Trophy, Shield, Medal, Quote, Share2, Check
 } from "lucide-react";
 
 // UI & Action Imports
@@ -56,8 +56,18 @@ const COUNTRY_CODES = [
 // --- Type Definitions ---
 import { ProfileData } from "@/types/dashboard";
 
+type ProfileEditor = {
+    name: string;
+    industry: string;
+    bio: string;
+    avatarUrl: string;
+    phoneNumber: string;
+};
+type ProfileTab = "about" | "skills" | "reviews";
+type SetProfileEditor = React.Dispatch<React.SetStateAction<ProfileEditor>>;
+
 interface ProfileClientContentProps {
-    profileData: ProfileData; isOwnProfile: boolean; useMockData: boolean; currentUserId: string | null;
+    profileData: ProfileData; isOwnProfile: boolean; currentUserId: string | null;
 }
 
 // --- Main Client Component ---
@@ -65,14 +75,14 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import AnimatedBackground from "@/components/landing/AnimatedBackground";
 
-export default function ProfileClientContent({ profileData, isOwnProfile, useMockData, currentUserId }: ProfileClientContentProps) {
+export default function ProfileClientContent({ profileData, isOwnProfile, currentUserId }: ProfileClientContentProps) {
     const router = useRouter();
     const { toast } = useToast();
     const [editMode, setEditMode] = useState(false);
-    const [activeTab, setActiveTab] = useState<'about' | 'skills' | 'reviews'>('about');
+    const [activeTab, setActiveTab] = useState<ProfileTab>('about');
     const containerRef = React.useRef(null);
 
-    const [formData, setFormData] = useState({
+    const [formData, setFormData] = useState<ProfileEditor>({
         name: profileData.name || "", industry: profileData.industry || "", bio: profileData.bio || "",
         avatarUrl: profileData.avatarUrl || "", phoneNumber: profileData.phoneNumber || "",
     });
@@ -158,7 +168,6 @@ export default function ProfileClientContent({ profileData, isOwnProfile, useMoc
 
                 <div className="flex flex-col lg:flex-row gap-8 mt-4">
                     <div className="lg:w-[320px] shrink-0 profile-sidebar">
-                        {useMockData && <MockDataWarning />}
                         <ProfileSidebar
                             profileData={profileData} formData={formData} setFormData={setFormData}
                             editMode={editMode} isOwnProfile={isOwnProfile}
@@ -183,7 +192,7 @@ export default function ProfileClientContent({ profileData, isOwnProfile, useMoc
 // --- Sub-Components ---
 
 function ProfileSidebar({ profileData, formData, setFormData, editMode, isOwnProfile, currentUserId, mutualSwapId }: {
-    profileData: ProfileData, formData: any, setFormData: Function, editMode: boolean,
+    profileData: ProfileData, formData: ProfileEditor, setFormData: SetProfileEditor, editMode: boolean,
     isOwnProfile: boolean, currentUserId: string | null, mutualSwapId: string | null
 }) {
     const [isUploading, setIsUploading] = useState(false);
@@ -248,7 +257,7 @@ function ProfileSidebar({ profileData, formData, setFormData, editMode, isOwnPro
                 // Convert to Base64 with quality compression (0.8 = 80% quality)
                 const base64String = canvas.toDataURL('image/jpeg', 0.8);
 
-                setFormData((prev: any) => ({ ...prev, avatarUrl: base64String }));
+                setFormData((prev) => ({ ...prev, avatarUrl: base64String }));
                 setIsUploading(false);
                 toast({
                     title: "Success",
@@ -256,21 +265,19 @@ function ProfileSidebar({ profileData, formData, setFormData, editMode, isOwnPro
                 });
             };
 
-            img.onerror = () => {
-                throw new Error("Failed to load image.");
+            const handleReadError = () => {
+                setIsUploading(false);
+                toast({ variant: "destructive", title: "Unable to read the selected image" });
             };
-
-            reader.onerror = () => {
-                throw new Error("Failed to read file.");
-            };
+            img.onerror = handleReadError;
+            reader.onerror = handleReadError;
 
             reader.readAsDataURL(file);
-        } catch (error: any) {
-            console.error("Upload error:", error);
+        } catch {
             toast({
                 variant: "destructive",
                 title: "Processing Failed",
-                description: error.message || "Something went wrong while processing the image."
+                description: "Something went wrong while processing the image."
             });
             setIsUploading(false);
         }
@@ -488,17 +495,6 @@ function ProfileNavbar({ isOwnProfile, editMode, onEditToggle, onShare }: { isOw
     );
 }
 
-function MockDataWarning() {
-    return (
-        <div className="mb-8 rounded-2xl border-2 border-dashed border-amber-500/50 bg-amber-500/5 p-6 text-amber-500 flex items-start gap-4 animate-pulse">
-            <AlertTriangle className="w-8 h-8 shrink-0" />
-            <div className="text-sm">
-                <p className="font-black uppercase tracking-widest text-xs mb-1">Developer Notice</p>
-                <p className="font-bold leading-relaxed">This profile is currently using placeholder data because the specific record wasn't found in our database.</p>
-            </div>
-        </div>
-    );
-}
 
 function StatItem({ value, label }: { value: string | number, label: string }) {
     return (
@@ -536,7 +532,14 @@ function Milestone({ icon, label, active, color, bgColor }: { icon: React.ReactN
     );
 }
 
-function ProfileMainContent({ profileData, formData, setFormData, editMode, activeTab, setActiveTab }: any) {
+function ProfileMainContent({ profileData, formData, setFormData, editMode, activeTab, setActiveTab }: {
+    profileData: ProfileData;
+    formData: ProfileEditor;
+    setFormData: SetProfileEditor;
+    editMode: boolean;
+    activeTab: ProfileTab;
+    setActiveTab: (tab: ProfileTab) => void;
+}) {
     return (
         <div className="glass-panel rounded-3xl p-4 sm:p-8 min-h-[600px] flex flex-col relative overflow-hidden bg-background/30 border border-white/10 hover:border-white/15 transition-all duration-700 hover:shadow-intense">
             {/* Background Decor */}
@@ -624,7 +627,7 @@ function ProfileMainContent({ profileData, formData, setFormData, editMode, acti
     );
 }
 
-function AboutTab({ bio, setFormData, editMode, defaultBio }: any) {
+function AboutTab({ bio, setFormData, editMode, defaultBio }: { bio: string; setFormData: SetProfileEditor; editMode: boolean; defaultBio: string | null }) {
     return (
         <div className="space-y-8">
             <div className="flex items-center gap-3">
@@ -634,7 +637,7 @@ function AboutTab({ bio, setFormData, editMode, defaultBio }: any) {
             {editMode ? (
                 <Textarea
                     value={bio}
-                    onChange={e => setFormData((prev: any) => ({ ...prev, bio: e.target.value }))}
+                    onChange={e => setFormData((prev) => ({ ...prev, bio: e.target.value }))}
                     placeholder="Tell everyone about yourself, your skills, and what you're looking to learn..."
                     rows={10}
                     className="rounded-3xl border-2 border-white/10 bg-background/50 backdrop-blur-md focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all p-8 text-lg font-medium leading-relaxed resize-none shadow-inner"
@@ -743,7 +746,7 @@ function SkillsTab({ skills, editMode }: { skills: ProfileData['skills'], editMo
     );
 }
 
-function ReviewsTab({ reviews }: { reviews: any[] }) {
+function ReviewsTab({ reviews }: { reviews: ProfileData["reviewsReceived"] }) {
     if (!reviews || reviews.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-20 text-center opacity-40 select-none animate-in fade-in zoom-in-95 duration-500">

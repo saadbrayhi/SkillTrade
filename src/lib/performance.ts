@@ -1,3 +1,6 @@
+import { useState, useEffect } from 'react';
+import { isBraveBrowser } from './browser-optimizations';
+
 /**
  * Performance detection utility for adaptive rendering
  * Detects device capabilities and returns performance tier
@@ -34,13 +37,13 @@ export function detectPerformanceTier(): PerformanceMetrics {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // Get device memory (GB) - Chrome only
-    const deviceMemory = (navigator as any).deviceMemory || 4;
+    const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4;
 
     // Get CPU cores
     const hardwareConcurrency = navigator.hardwareConcurrency || 4;
 
     // Detect Brave browser
-    const isBrave = !!(navigator as any).brave && typeof (navigator as any).brave.isBrave === 'function';
+    const isBrave = isBraveBrowser();
 
     // Detect GPU
     let gpu = 'unknown';
@@ -56,7 +59,7 @@ export function detectPerformanceTier(): PerformanceMetrics {
     } catch (e) { }
 
     // Get connection speed
-    const connection = (navigator as any).connection;
+    const connection = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
     const connectionSpeed = connection?.effectiveType || '4g';
 
     // Determine tier based on metrics
@@ -152,13 +155,12 @@ export function getAnimationComplexity(tier: PerformanceTier): 'full' | 'high' |
 /**
  * Hook to use performance metrics in components
  */
-import { useState, useEffect } from 'react';
-
 export function usePerformanceTier() {
     const [metrics, setMetrics] = useState<PerformanceMetrics | null>(null);
 
     useEffect(() => {
-        setMetrics(detectPerformanceTier());
+        const frame = requestAnimationFrame(() => setMetrics(detectPerformanceTier()));
+        return () => cancelAnimationFrame(frame);
     }, []);
 
     return metrics;

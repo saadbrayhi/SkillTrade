@@ -2,57 +2,31 @@
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/auth";
-import { ProposalStatus } from "@prisma/client";
-import { logger } from "@/lib/logger";
-import { unstable_cache, revalidatePath } from "next/cache";
+import { unstable_cache } from "next/cache";
+import { z } from "zod";
+import { getBatchReputationStats } from "./reviews";
 
-export async function createProposal(input: {
-  title: string;
-  description: string;
-  modality: string;
-  offeredSkillIds: string[];
-  neededSkillIds: string[];
-}) {
-  const userId = await getCurrentUserId();
-  if (!userId) throw new Error("Not authenticated");
+const proposalQuery = z.object({
+  wantSkillIds: z.array(z.string().max(64)).max(100).optional(),
+  haveSkillIds: z.array(z.string().max(64)).max(100).optional(),
+  modality: z.string().max(32).nullish(),
+  search: z.string().max(256).optional(),
+  take: z.number().int().min(1).max(1000).default(25),
+  skip: z.number().int().min(0).max(100_000).default(0),
+  includeAllStatuses: z.boolean().default(false),
+  dateRange: z.string().max(20).optional(),
+});
 
-  const result = await prisma.proposal.create({
-    data: {
-      ownerId: userId,
-      title: input.title,
-      description: input.description,
-      modality: input.modality,
-      offeredSkills: {
-        connect: input.offeredSkillIds.map((id) => ({ id })),
-      },
-      neededSkills: {
-        connect: input.neededSkillIds.map((id) => ({ id })),
-      },
-    },
-  });
-
-  revalidatePath('/');
-  revalidatePath('/browse');
-  return result;
-}
-
-import { getReputationStats, getBatchReputationStats } from "./reviews";
-
-/**
- * V3 Lean Cache Pattern: Defines the fetcher separately and wraps it in a versioned key.
- * This prevents many-to-many payload bloat and stale cache issues.
- */
-const getCachedPublicProposalsV5 = unstable_cache(
-  async (serializedParams: string) => {
-    const params = JSON.parse(serializedParams);
+const getCachedPublicProposals = unstable_cache(
+  async (params: z.output<typeof proposalQuery>) => {
     const {
       wantSkillIds,
       haveSkillIds,
       modality,
       search,
-      take = 25,
-      skip = 0,
-      includeAllStatuses = false,
+      take,
+      skip,
+      includeAllStatuses,
       dateRange,
     } = params;
 
@@ -108,16 +82,18 @@ const getCachedPublicProposalsV5 = unstable_cache(
       skip,
     });
   },
-  ['v5-public-proposals'],
+  ['public-proposals-v6'],
   { tags: ['proposals-public'], revalidate: 3600 }
 );
 
-export async function listPublicProposals(params: any = {}) {
-  const serialized = JSON.stringify(params);
-  const proposals = await getCachedPublicProposalsV5(serialized);
+export async function listPublicProposals(params: z.input<typeof proposalQuery> = {}) {
+  const query = proposalQuery.safeParse(params);
+  if (!query.success) return [];
+
+  const proposals = await getCachedPublicProposals(query.data);
 
   // Batch fetch reputation AND avatars efficiently outside of cache
-  const ownerIds = [...new Set(proposals.map((p: any) => p.ownerId))] as string[];
+  const ownerIds = [...new Set(proposals.map(p => p.ownerId))];
 
   const [reputationMap, ownersWithAvatars] = await Promise.all([
     getBatchReputationStats(ownerIds),
@@ -127,9 +103,9 @@ export async function listPublicProposals(params: any = {}) {
     })
   ]);
 
-  const avatarMap = Object.fromEntries(ownersWithAvatars.map((u: any) => [u.id, u.avatarUrl]));
+  const avatarMap = Object.fromEntries(ownersWithAvatars.map(u => [u.id, u.avatarUrl]));
 
-  return proposals.map((p: any) => ({
+  return proposals.map(p => ({
     ...p,
     owner: {
       ...p.owner,
@@ -156,103 +132,5 @@ export async function listMyProposals() {
       },
     },
     orderBy: { createdAt: "desc" },
-  });
-}
-
-export async function getProposalById(proposalId: string) {
-  const proposal = await prisma.proposal.findUnique({
-    where: { id: proposalId },
-    include: {
-      owner: {
-        include: {
-          skills: true
-        }
-      },
-      offeredSkills: true,
-      neededSkills: true,
-      applications: {
-        include: {
-          applicant: true,
-        },
-        orderBy: { createdAt: "desc" },
-      },
-      swaps: true,
-    },
-  });
-
-  if (!proposal) return null;
-
-  // Attach reputation to owner
-  const ownerReputation = await getReputationStats(proposal.ownerId);
-
-  // Attach reputation to applicants in batch
-  const applicantIds = proposal.applications.map((app: any) => app.applicantId) as string[];
-  const reputationMap = await getBatchReputationStats(applicantIds);
-
-  const applicationsWithReputation = proposal.applications.map((app: any) => {
-    return {
-      ...app,
-      applicant: {
-        ...app.applicant,
-        reputation: reputationMap[app.applicantId],
-      },
-    };
-  });
-
-  return {
-    ...proposal,
-    owner: {
-      ...proposal.owner,
-      reputation: ownerReputation,
-    },
-    applications: applicationsWithReputation,
-  };
-}
-
-export async function updateProposalStatus(params: {
-  proposalId: string;
-  status: ProposalStatus;
-}) {
-  const userId = await getCurrentUserId();
-  if (!userId) throw new Error("Not authenticated");
-
-  const proposal = await prisma.proposal.findUnique({
-    where: { id: params.proposalId },
-  });
-
-  if (!proposal || proposal.ownerId !== userId) {
-    throw new Error("Proposal not found");
-  }
-
-  return prisma.proposal.update({
-    where: { id: params.proposalId },
-    data: {
-      status: params.status,
-    },
-  });
-}
-
-export async function rescindProposal(proposalId: string) {
-  const userId = await getCurrentUserId();
-  if (!userId) throw new Error("Not authenticated");
-
-  const proposal = await prisma.proposal.findUnique({
-    where: { id: proposalId },
-    include: { swaps: true },
-  });
-
-  if (!proposal || proposal.ownerId !== userId) {
-    throw new Error("Proposal not found");
-  }
-
-  if (proposal.swaps.length > 0) {
-    throw new Error("Cannot rescind a proposal with swaps");
-  }
-
-  return prisma.proposal.update({
-    where: { id: proposalId },
-    data: {
-      status: "CLOSED",
-    },
   });
 }

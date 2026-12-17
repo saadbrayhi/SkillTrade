@@ -1,5 +1,7 @@
 // Stub hook - audio system removed
-export const useAudio = () => {
+const disabledAudio = (() => {
+    const noop: (...args: unknown[]) => void = () => undefined;
+    const asyncNoop: (...args: unknown[]) => Promise<void> = async () => undefined;
     const dummyProfile = {
         name: "Default",
         tagline: "Atmosphere Recalibrated",
@@ -15,12 +17,12 @@ export const useAudio = () => {
     };
 
     return {
-        playSound: (..._args: any[]) => { },
-        playVoice: (..._args: any[]) => { },
-        startAmbience: async (..._args: any[]) => { },
-        stopAmbience: (..._args: any[]) => { },
+        playSound: noop,
+        playVoice: noop,
+        startAmbience: asyncNoop,
+        stopAmbience: noop,
         settings: { masterVolume: 0, sfxEnabled: false, voiceEnabled: false },
-        updateSettings: (..._args: any[]) => { },
+        updateSettings: noop,
         isUnlocked: false,
         atmospheres: {
             programmer: dummyProfile,
@@ -32,7 +34,9 @@ export const useAudio = () => {
             fbi: dummyProfile,
             neon: dummyProfile,
             light: dummyProfile,
-        } as any,
-        updateAtmosphereProfile: (..._args: any[]) => { },
+        },
+        updateAtmosphereProfile: noop,
     };
-};
+})();
+
+export const useAudio = () => disabledAudio;

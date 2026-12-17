@@ -53,7 +53,9 @@ export function monitorWebVitals(callback: (metric: PerformanceMetrics) => void)
     // FID - First Input Delay
     const fidObserver = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-            callback({ fid: (entry as any).processingStart - entry.startTime });
+            if ("processingStart" in entry && typeof entry.processingStart === "number") {
+                callback({ fid: entry.processingStart - entry.startTime });
+            }
         }
     });
 
@@ -67,8 +69,8 @@ export function monitorWebVitals(callback: (metric: PerformanceMetrics) => void)
     let clsValue = 0;
     const clsObserver = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-            if (!(entry as any).hadRecentInput) {
-                clsValue += (entry as any).value;
+            if ("value" in entry && typeof entry.value === "number" && "hadRecentInput" in entry && !entry.hadRecentInput) {
+                clsValue += entry.value;
                 callback({ cls: clsValue });
             }
         }
@@ -125,7 +127,11 @@ export function monitorMemory(callback: (memory: PerformanceMetrics['memory']) =
     if (typeof window === 'undefined') return () => { };
 
     const checkMemory = () => {
-        const memory = (performance as any).memory;
+        const memory = (performance as Performance & { memory?: {
+            usedJSHeapSize: number;
+            totalJSHeapSize: number;
+            jsHeapSizeLimit: number;
+        } }).memory;
         if (memory) {
             callback({
                 used: memory.usedJSHeapSize,
@@ -172,8 +178,10 @@ export function logPerformanceMetrics(): void {
  */
 export function reportWebVitals(metric: PerformanceMetrics): void {
     // This will be automatically picked up by Vercel Speed Insights
-    if (typeof window !== 'undefined' && (window as any).gtag) {
-        (window as any).gtag('event', 'web_vitals', {
+    if (typeof window === "undefined") return;
+    const analytics = window as Window & { gtag?: (command: "event", name: string, params: Record<string, string | number | boolean | undefined>) => void };
+    if (analytics.gtag) {
+        analytics.gtag('event', 'web_vitals', {
             event_category: 'Web Vitals',
             value: Math.round(metric.fcp || metric.lcp || metric.fid || metric.cls || 0),
             event_label: Object.keys(metric)[0],

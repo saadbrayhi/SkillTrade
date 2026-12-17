@@ -55,9 +55,9 @@ export type User = {
     name: string | null;
     email?: string;
     industry: string | null;
-    bio: string | null;
+    bio?: string | null;
     avatarUrl?: string | null;
-    skills?: { skill: Skill }[] | Skill[]; // Handle both Prisma include and flattened structure
+    skills?: { skill: Skill; source?: string }[] | Skill[]; // Handle both Prisma include and flattened structure
     reputation?: {
         reputationPoints: number;
         level: number;
@@ -74,7 +74,7 @@ export type Proposal = {
     ownerId: string;
     title: string;
     description: string;
-    modality: "REMOTE" | "IN_PERSON";
+    modality: string;
     status?: string;
     imageUrl?: string | null;
     createdAt: Date | string;
@@ -99,8 +99,8 @@ export type Swap = {
     proposal: Proposal;
     teacherHasCompleted: boolean;
     studentHasCompleted: boolean;
-    reviews?: any[];
-    messages?: any[];
+    reviews?: { authorId: string }[];
+    _count?: { messages: number };
 };
 
 export type Application = {

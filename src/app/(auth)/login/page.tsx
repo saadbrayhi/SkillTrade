@@ -1,5 +1,7 @@
 "use client";
 
+import { getAppOrigin } from "@/lib/app-url";
+
 import { cn } from "@/lib/utils";
 import { authSchema } from "@/lib/validations/auth";
 
@@ -90,7 +92,7 @@ export default function LoginPage() {
     // Zod Validation
     const result = authSchema.safeParse({ email, password });
     if (!result.success) {
-      const firstError = (result.error as any).errors?.[0]?.message || "Invalid input parameters";
+      const firstError = result.error.issues[0]?.message || "Invalid input parameters";
       setError(firstError);
       setLoading(false);
       return;
@@ -125,7 +127,7 @@ export default function LoginPage() {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/api/auth/callback`,
+            emailRedirectTo: new URL("/api/auth/callback", getAppOrigin()).href,
           },
         });
         if (error) throw error;
@@ -158,13 +160,13 @@ export default function LoginPage() {
         router.push("/dashboard");
       }, 100);
 
-    } catch (err: any) {
-      console.error("Auth error:", err);
-      let errorMessage = err.message ?? "Authentication failed. Please check your credentials.";
+    } catch (err) {
+      const message = err instanceof Error ? err.message.toLowerCase() : "";
+      let errorMessage = "Authentication failed. Please check your credentials.";
 
-      if (errorMessage.toLowerCase().includes("email not confirmed") || errorMessage.toLowerCase().includes("email not verified")) {
+      if (message.includes("email not confirmed") || message.includes("email not verified")) {
         errorMessage = "Identity not verified. Check your inbox for the activation link.";
-      } else if (errorMessage.toLowerCase().includes("invalid login credentials")) {
+      } else if (message.includes("invalid login credentials")) {
         errorMessage = "Verification failed. Check your access crypt (password).";
       }
 
@@ -256,7 +258,7 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="agent@skilltrade.solutions"
+                    placeholder="you@example.com"
                     className="h-18 rounded-2xl bg-background/20 border-2 border-white/5 focus:border-primary/40 focus:bg-background/40 transition-all px-8 font-bold text-lg placeholder:text-muted-foreground/20"
                   />
                   <div className="absolute inset-0 border border-white/5 rounded-2xl pointer-events-none" />

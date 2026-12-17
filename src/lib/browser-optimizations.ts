@@ -12,6 +12,11 @@ export interface BrowserInfo {
     hasShields: boolean; // Brave Shields
 }
 
+export function isBraveBrowser(): boolean {
+    const browser = navigator as Navigator & { brave?: { isBrave?: () => Promise<boolean> } };
+    return typeof browser.brave?.isBrave === "function";
+}
+
 /**
  * Detect browser and its capabilities
  */
@@ -33,7 +38,7 @@ export function detectBrowser(): BrowserInfo {
     let isChromium = false;
 
     // Detect Brave (must be checked before Chrome)
-    const isBrave = !!(navigator as any).brave && typeof (navigator as any).brave.isBrave === 'function';
+    const isBrave = isBraveBrowser();
 
     if (isBrave) {
         name = 'brave';

@@ -34,19 +34,39 @@ export function CinematicProvider({ children }: { children: React.ReactNode }) {
 
     const ambienceRef = useRef<HTMLAudioElement | null>(null);
 
-    // Persistence
+    const [loaded, setLoaded] = useState(false);
     useEffect(() => {
-        const saved = localStorage.getItem('skilltrade-cinematic-mode');
-        const savedIntros = localStorage.getItem('skilltrade-intro-played');
-        if (saved) setCinematicMode(JSON.parse(saved));
-        if (savedIntros) setIntroPlayed(JSON.parse(savedIntros));
+        const frame = requestAnimationFrame(() => {
+            try {
+                setCinematicMode(localStorage.getItem("skilltrade-cinematic-mode") === "true");
+                const savedIntros = localStorage.getItem("skilltrade-intro-played");
+                if (savedIntros) {
+                    const saved = JSON.parse(savedIntros) as Partial<Record<Theme, unknown>> | null;
+                    setIntroPlayed({
+                        programmer: saved?.programmer === true,
+                        "elite-light": saved?.["elite-light"] === true,
+                        "elite-dark": saved?.["elite-dark"] === true,
+                        cybersecurity: saved?.cybersecurity === true,
+                    });
+                }
+            } catch {
+                // Keep defaults when storage is unavailable or invalid.
+            } finally {
+                setLoaded(true);
+            }
+        });
+        return () => cancelAnimationFrame(frame);
     }, []);
 
     useEffect(() => {
-        localStorage.setItem('skilltrade-cinematic-mode', JSON.stringify(cinematicMode));
-        localStorage.setItem('skilltrade-intro-played', JSON.stringify(introPlayed));
-    }, [cinematicMode, introPlayed]);
-
+        if (!loaded) return;
+        try {
+            localStorage.setItem("skilltrade-cinematic-mode", JSON.stringify(cinematicMode));
+            localStorage.setItem("skilltrade-intro-played", JSON.stringify(introPlayed));
+        } catch {
+            // Settings still work for the current page.
+        }
+    }, [loaded, cinematicMode, introPlayed]);
 
     // Ambience Logic handled by AudioContext Atmosphere Engine
     useEffect(() => {

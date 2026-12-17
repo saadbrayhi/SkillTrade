@@ -30,9 +30,12 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-# .env*
-# .env*
+# Local environment and secret files
+.env
+.env.*
+!.env.example
+.envrc
+.envrc.local
 
 # vercel
 .vercel
@@ -43,5 +46,10 @@ next-env.d.ts
 
 /src/generated/prisma
 
-.env
-.env*.local
+# Local build and lint diagnostics
+/build_error*.log
+/build_log*.txt
+/build_output*.txt
+/lint_output*.txt
+/lint_results.json
+/current_lint_errors.txt

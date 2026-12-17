@@ -1,9 +1,27 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
+import { allowPublicRequest } from '@/lib/request-rate-limit';
+
+const chatRequest = z.object({
+    messages: z.array(z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(4000),
+    })).min(1).max(3),
+});
 
 export async function POST(req: Request) {
     try {
-        const { messages } = await req.json();
+        const parsed = chatRequest.safeParse(await req.json().catch(() => null));
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid chat messages" }, { status: 400 });
+        }
+
+        if (!await allowPublicRequest("chat", req.headers)) {
+            return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+        }
+
+        const { messages } = parsed.data;
         const lastMessage = messages[messages.length - 1]?.content?.toLowerCase() || "";
         const previousBotMessage = messages.length > 2 ? messages[messages.length - 2].content.toLowerCase() : "";
 
@@ -12,7 +30,7 @@ export async function POST(req: Request) {
         // --- CONTEXT: LEARNING FOLLOW-UP ---
         if (previousBotMessage.includes("shall i identify top-rated")) {
             if (lastMessage.match(/^(yes|ok|sure|please|go ahead)/) || lastMessage.includes("who")) {
-                const techMatch = previousBotMessage.match(/top-rated\s+([a-zA-Z0-9\+\.#]+)\s+practitioners/i);
+                const techMatch = previousBotMessage.match(/top-rated\s+([a-zA-Z0-9+.#]{1,100})\s+practitioners/i);
                 const tech = techMatch ? techMatch[1] : null;
 
                 if (tech) {
@@ -20,6 +38,7 @@ export async function POST(req: Request) {
                         where: {
                             skills: {
                                 some: {
+                                    isVisible: true,
                                     skill: { name: { contains: tech, mode: 'insensitive' } }
                                 }
                             }
@@ -28,7 +47,7 @@ export async function POST(req: Request) {
                         take: 1,
                         include: {
                             skills: {
-                                where: { skill: { name: { contains: tech, mode: 'insensitive' } } },
+                                where: { isVisible: true, skill: { name: { contains: tech, mode: 'insensitive' } } },
                                 include: { skill: true }
                             }
                         }
@@ -101,7 +120,7 @@ export async function POST(req: Request) {
         if (!responseText) {
             // 1. SKILL & LEARNING LOGIC
             if (lastMessage.includes("learn") || lastMessage.includes("master") || lastMessage.includes("study") || lastMessage.includes("guide")) {
-                const techMatch = lastMessage.match(/(?:learn|master|study|guide\s+for)\s+([a-zA-Z0-9\+\.#]+)/i);
+                const techMatch = lastMessage.match(/(?:learn|master|study|guide\s+for)\s+([a-zA-Z0-9+.#]{1,100})/i);
                 const tech = techMatch ? techMatch[1] : "your target technology";
 
                 // DB Count
@@ -127,7 +146,7 @@ export async function POST(req: Request) {
                         take: 3,
                         orderBy: { reviewsReceived: { _count: 'desc' } },
                         include: {
-                            skills: { take: 1, include: { skill: true } },
+                            skills: { take: 1, where: { isVisible: true }, include: { skill: true } },
                             reviewsReceived: { select: { id: true } }
                         }
                     });
@@ -136,7 +155,7 @@ export async function POST(req: Request) {
                     if (topUsers.length === 0) {
                         list = "No experts found yet. Be the first!";
                     } else {
-                        topUsers.forEach((user: any, i: number) => {
+                        topUsers.forEach((user, i) => {
                             const mainSkill = user.skills?.[0]?.skill?.name || "Generalist";
                             const label = user.reviewsReceived?.length > 0 ? "Top Rated" : "Verified";
                             list += `${i + 1}. **${user.name || "Anonymous"}** (${mainSkill}) - **${label}**\n`;
@@ -165,8 +184,8 @@ export async function POST(req: Request) {
 
         return NextResponse.json({ role: 'assistant', content: responseText });
 
-    } catch (error) {
-        console.error("Chat Error:", error);
+    } catch {
+        console.error("Chat request failed.");
         return NextResponse.json(
             { role: 'assistant', content: "I am currently calibrating my index. Please try again in a moment." },
             { status: 500 }

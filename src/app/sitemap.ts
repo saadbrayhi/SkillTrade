@@ -1,32 +1,7 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from "next";
+import { getAppOrigin } from "@/lib/app-url";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.skilltrade.solutions'
-
-    return [
-        {
-            url: baseUrl,
-            lastModified: new Date(),
-            changeFrequency: 'daily',
-            priority: 1,
-        },
-        {
-            url: `${baseUrl}/dashboard`,
-            lastModified: new Date(),
-            changeFrequency: 'always',
-            priority: 0.9,
-        },
-        {
-            url: `${baseUrl}/browse`,
-            lastModified: new Date(),
-            changeFrequency: 'hourly',
-            priority: 0.8,
-        },
-        {
-            url: `${baseUrl}/login`,
-            lastModified: new Date(),
-            changeFrequency: 'monthly',
-            priority: 0.5,
-        },
-    ]
+    const origin = getAppOrigin();
+    return ["/", "/browse", "/login"].map(path => ({ url: new URL(path, origin).href }));
 }

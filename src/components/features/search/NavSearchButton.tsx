@@ -8,12 +8,8 @@ import SearchSection from "../../../components/features/search/SearchSection";
 
 export default function NavSearchButton() {
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // close on Escape
   useEffect(() => {
@@ -101,7 +97,7 @@ export default function NavSearchButton() {
         </button>
       </div>
 
-      {mounted && typeof document !== "undefined"
+      {open && typeof document !== "undefined"
         ? createPortal(modalContent, document.body)
         : null}
     </>

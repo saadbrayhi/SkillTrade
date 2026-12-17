@@ -13,24 +13,17 @@ export default function CursorFollower() {
     const glowPos = useRef({ x: 0, y: 0 });
 
     useEffect(() => {
-        // Hide on mobile/touch devices or low-end devices
-        if (typeof window !== "undefined" && "ontouchstart" in window) {
-            setIsHidden(true);
-            return;
-        }
-
-        // Detect performance tier
-        const perfMetrics = detectPerformanceTier();
-        if (perfMetrics.tier === 'low') {
-            setIsHidden(true);
-            return;
+        if ("ontouchstart" in window || detectPerformanceTier().tier === "low") {
+            const frame = requestAnimationFrame(() => setIsHidden(true));
+            return () => cancelAnimationFrame(frame);
         }
 
         const handleMouseMove = (e: MouseEvent) => {
             mousePos.current = { x: e.clientX, y: e.clientY };
 
             // Check if hovering over interactive element
-            const target = e.target as HTMLElement;
+            const target = e.target;
+            if (!(target instanceof Element)) return;
             const isInteractive =
                 target.tagName === "A" ||
                 target.tagName === "BUTTON" ||
@@ -52,6 +45,7 @@ export default function CursorFollower() {
         };
 
         // Smooth animation loop
+        let animationId: number;
         const animate = () => {
             // Cursor follows with slight delay (easing)
             cursorPos.current.x += (mousePos.current.x - cursorPos.current.x) * 0.15;
@@ -69,14 +63,14 @@ export default function CursorFollower() {
                 cursorGlowRef.current.style.transform = `translate(${glowPos.current.x}px, ${glowPos.current.y}px)`;
             }
 
-            requestAnimationFrame(animate);
+            animationId = requestAnimationFrame(animate);
         };
 
         document.addEventListener("mousemove", handleMouseMove);
         document.addEventListener("mouseleave", handleMouseLeave);
         document.addEventListener("mouseenter", handleMouseEnter);
 
-        const animationId = requestAnimationFrame(animate);
+        animationId = requestAnimationFrame(animate);
 
         return () => {
             document.removeEventListener("mousemove", handleMouseMove);

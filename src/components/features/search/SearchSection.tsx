@@ -30,7 +30,7 @@ const ProposalCard = React.memo(({ item, isApplied, applyingId, handleApply }: {
   applyingId: string | null,
   handleApply: (id: string) => void
 }) => {
-  const reputation = (item.owner as any).reputation;
+  const reputation = item.owner.reputation;
 
   // Generate premium meshes based on item ID
   const meshColors = [
@@ -127,7 +127,7 @@ const ProposalCard = React.memo(({ item, isApplied, applyingId, handleApply }: {
                 Offers
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {item.offeredSkills.slice(0, 2).map((s: any) => (
+                {item.offeredSkills.slice(0, 2).map(s => (
                   <Badge key={s.id} variant="secondary" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/10 text-[10px] font-bold px-2 py-0.5 h-6 hover:bg-emerald-500 hover:text-white transition-all cursor-default">{s.name}</Badge>
                 ))}
                 {item.offeredSkills.length > 2 && <span className="text-[10px] font-black text-muted-foreground/50 self-center">+{item.offeredSkills.length - 2}</span>}
@@ -139,7 +139,7 @@ const ProposalCard = React.memo(({ item, isApplied, applyingId, handleApply }: {
                 Needs
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {item.neededSkills.slice(0, 2).map((s: any) => (
+                {item.neededSkills.slice(0, 2).map(s => (
                   <Badge key={s.id} variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/10 text-[10px] font-bold px-2 py-0.5 h-6 hover:bg-amber-500 hover:text-white transition-all cursor-default">{s.name}</Badge>
                 ))}
                 {item.neededSkills.length > 2 && <span className="text-[10px] font-black text-muted-foreground/50 self-center">+{item.neededSkills.length - 2}</span>}
@@ -228,8 +228,8 @@ export default function SearchSection() {
     try {
       await createApplication({ proposalId, pitchMessage: "I'm interested in this swap!" });
       setAppliedProposals(prev => new Set(prev).add(proposalId));
-    } catch (error: any) {
-      if (error.message?.includes("Unique constraint failed")) {
+    } catch (error) {
+      if (error instanceof Error && (error.message.includes("Unique constraint failed") || error.message.includes("already applied"))) {
         setAppliedProposals(prev => new Set(prev).add(proposalId));
       } else {
         alert("An error occurred. Please try again.");
@@ -379,7 +379,7 @@ export default function SearchSection() {
                 <Search className="w-10 h-10 text-muted-foreground opacity-20" />
               </div>
               <h3 className="text-2xl font-bold text-foreground mb-2">No matches found</h3>
-              <p className="text-muted-foreground max-w-xs">Try adjusting your search terms or filters to find what you're looking for.</p>
+              <p className="text-muted-foreground max-w-xs">Try adjusting your search terms or filters to find what you&apos;re looking for.</p>
             </div>
           ) : (
             filteredProposals.map((item, index) => (

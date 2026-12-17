@@ -143,7 +143,7 @@ const Navbar = ({ userId }: NavbarProps) => {
               key={item}
               href={item === 'Home' ? '/' : item === 'Browse' ? '/dashboard' : '#features'}
               onClick={(e) => {
-                if (item === 'Features') handleSmoothScroll(e as any, "#features");
+                if (item === 'Features') handleSmoothScroll(e, "#features");
               }}
               className="nav-item text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground/60 hover:text-primary transition-all hover:scale-110 relative group"
             >

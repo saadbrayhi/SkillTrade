@@ -9,7 +9,7 @@ export const logger = {
     /**
      * Log information (development only)
      */
-    log: (...args: any[]) => {
+    log: (...args: unknown[]) => {
         if (isDevelopment) {
             console.log(...args);
         }
@@ -18,21 +18,21 @@ export const logger = {
     /**
      * Log errors (always logged)
      */
-    error: (...args: any[]) => {
+    error: (...args: unknown[]) => {
         console.error(...args);
     },
 
     /**
      * Log warnings (always logged)
      */
-    warn: (...args: any[]) => {
+    warn: (...args: unknown[]) => {
         console.warn(...args);
     },
 
     /**
      * Log info (development only)
      */
-    info: (...args: any[]) => {
+    info: (...args: unknown[]) => {
         if (isDevelopment) {
             console.info(...args);
         }
@@ -41,7 +41,7 @@ export const logger = {
     /**
      * Log debug (development only)
      */
-    debug: (...args: any[]) => {
+    debug: (...args: unknown[]) => {
         if (isDevelopment) {
             console.debug(...args);
         }

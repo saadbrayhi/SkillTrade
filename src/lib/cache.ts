@@ -8,20 +8,20 @@ import { unstable_cache } from 'next/cache';
 /**
  * Cache database queries with aggressive revalidation
  */
-export function cacheQuery<T extends (...args: any[]) => Promise<any>>(
-    fn: T,
+export function cacheQuery<Args extends unknown[], Result>(
+    fn: (...args: Args) => Promise<Result>,
     keys: string[],
     options: {
         revalidate?: number; // seconds
         tags?: string[];
     } = {}
-): T {
+): (...args: Args) => Promise<Result> {
     const { revalidate = 60, tags = [] } = options; // Default 60 seconds
 
     return unstable_cache(fn, keys, {
         revalidate,
         tags,
-    }) as T;
+    });
 }
 
 /**

@@ -12,7 +12,7 @@ import dynamic from "next/dynamic";
 import { signOut } from "@/actions/auth";
 import { getNotifications, markNotificationAsRead } from "@/actions/notifications";
 import { deleteProposal } from "@/actions/proposal-actions";
-import { Proposal, Swap, Application, LeaderboardEntry } from "@/types/dashboard";
+import type { Proposal, Swap, Application, LeaderboardEntry, Notification, Skill } from "@/types/dashboard";
 import { createSwapFromApplication, updateSwapProgress, cancelSwap } from "@/actions/swaps";
 import { updateApplicationStatus } from "@/actions/applications";
 import { createReview } from "@/actions/reviews";
@@ -95,10 +95,10 @@ const ThemeSelector = dynamic(() => import("@/components/ThemeSelector").then(mo
 // --- Types ---
 interface DashboardUser {
   id: string;
-  name: string;
-  avatarUrl?: string;
-  industry?: string;
-  skills?: any[];
+  name: string | null;
+  avatarUrl?: string | null;
+  industry?: string | null;
+  skills?: { id: string; skill: Skill }[];
 }
 
 interface DashboardProps {
@@ -119,7 +119,7 @@ interface DashboardProps {
 export default function DashboardClientContent({
   overview, myProposals, publicOnlyProposals, activeTab, swaps, applications,
 }: DashboardProps) {
-  const [notifications, setNotifications] = useState<Array<{ id: string; isRead: boolean; message: string; createdAt: Date; link?: string; type?: string; resourceId?: string }>>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showPersonal, setShowPersonal] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -132,7 +132,7 @@ export default function DashboardClientContent({
   const { playSound } = useAudioContext();
 
   const unreadMessagesCount = swaps?.reduce((acc, swap) => {
-    const swapUnread = (swap as any).messages?.filter((m: any) => !m.isRead && String(m.senderId) !== String(overview.user?.id)).length || 0;
+    const swapUnread = swap._count?.messages ?? 0;
     return acc + swapUnread;
   }, 0) || 0;
 
@@ -612,7 +612,7 @@ export default function DashboardClientContent({
 
 // --- Helper Components ---
 
-const NavLink = ({ id, label, icon: Icon, delay = 0, href, active, activeTab, count = 0, onClick }: { id?: string, label: string, icon: any, delay?: number, href?: string, active?: boolean, activeTab?: string, count?: number, onClick?: () => void }) => {
+const NavLink = ({ id, label, icon: Icon, delay = 0, href, active, activeTab, count = 0, onClick }: { id?: string, label: string, icon: React.ReactElement, delay?: number, href?: string, active?: boolean, activeTab?: string, count?: number, onClick?: () => void }) => {
   const isActive = active !== undefined ? active : activeTab === id;
   const finalHref = href || `?tab=${id}`;
 
@@ -629,21 +629,12 @@ const NavLink = ({ id, label, icon: Icon, delay = 0, href, active, activeTab, co
       )}
     >
       <div className="flex items-center gap-3 flex-1">
-        {React.isValidElement(Icon) ? (
-          <span className={cn(
-            "transition-colors",
-            isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary"
-          )}>
-            {Icon}
-          </span>
-        ) : (
-          <Icon
-            className={cn(
-              "w-5 h-5 transition-colors",
-              isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary"
-            )}
-          />
-        )}
+        <span className={cn(
+          "transition-colors",
+          isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary"
+        )}>
+          {Icon}
+        </span>
         <span className={cn("font-bold tracking-tight", isActive ? "text-primary-foreground" : "group-hover:text-primary")}>{label}</span>
       </div>
       {count > 0 && (
@@ -710,7 +701,7 @@ const Notifications = ({
   onNavigate,
   setGlobalFade
 }: {
-  notifications: any[],
+  notifications: Notification[],
   unreadCount: number,
   handleMarkRead: (id: string) => Promise<void>,
   activeLoadingId: string | null,
@@ -752,12 +743,10 @@ const Notifications = ({
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">All caught up</p>
             </div>
           ) : (
-            notifications.map((n: any) => {
+            notifications.map((n) => {
               const targetUrl = n.link
                 ? n.link.replace(/tab=(applications|history)/, 'tab=active-swaps')
-                : ((n.type === 'MESSAGE' || n.type === 'MESSAGE_RECEIVED' || n.type === 'SWAP_REQUEST') && n.resourceId)
-                  ? `/dashboard?tab=active-swaps&swapId=${n.resourceId}`
-                  : '/dashboard';
+                : '/dashboard';
 
               return (
                 <DropdownMenuItem

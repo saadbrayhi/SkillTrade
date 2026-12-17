@@ -1,258 +1,130 @@
-'use server';
+"use server";
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
+import { z } from "zod";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/auth";
-import { logger } from "@/lib/logger";
+import { lockProposal } from "@/lib/proposal-lock";
 
-// --- Zod Schema for Validation ---
-const CreateProposalSchema = z.object({
-  title: z.string().min(5, "Title must be at least 5 characters.").max(100, "Title is too long. Keep it concise (max 100 chars)."),
-  description: z.string().min(10, "Please provide a description (at least 10 chars).").max(1000, "Description is too long."),
-  modality: z.enum(["Remote", "In-Person"] as const),
-  offeredSkillNames: z.string().min(1, "You must offer at least one skill."),
-  neededSkillNames: z.string().min(1, "You must seek at least one skill."),
-  imageUrl: z.string().url("Please enter a valid image URL.").optional().or(z.literal('')),
+const skillsInput = z.string().max(500).transform(value =>
+    [...new Set(value.split(",").map(name => name.trim()).filter(Boolean))].sort()
+).pipe(z.array(z.string().min(1).max(80)).min(1).max(10));
+
+const proposalInput = z.object({
+    title: z.string().trim().min(5).max(100),
+    description: z.string().trim().min(10).max(1000),
+    modality: z.enum(["Remote", "In-Person"]),
+    offeredSkillNames: skillsInput,
+    neededSkillNames: skillsInput,
+    imageUrl: z.url({ protocol: /^https$/ }).max(2048).optional().or(z.literal("")),
 });
+type ProposalFormData = z.input<typeof proposalInput>;
 
-type ProposalFormData = z.infer<typeof CreateProposalSchema>;
-
-// --- Server Action: Create a Proposal ---
-export async function createProposal(
-  formData: ProposalFormData,
-  options: { revalidate: boolean } = { revalidate: true }
-) {
-  // --- SERVER DEBUG LOG 1 ---
-  logger.log("Server action 'createProposal' received data:", formData);
-
-  const userId = await getCurrentUserId();
-
-  if (!userId) {
-    logger.log("User not authenticated. Aborting.");
+async function proposalData(tx: Pick<typeof prisma, "skill">, input: z.output<typeof proposalInput>) {
+    const names = [...new Set([...input.offeredSkillNames, ...input.neededSkillNames])].sort();
+    await tx.skill.createMany({ data: names.map(name => ({ name })), skipDuplicates: true });
     return {
-      success: false,
-      message: 'You must be logged in to post a proposal.',
+        title: input.title,
+        description: input.description,
+        modality: input.modality === "Remote" ? "REMOTE" : "IN_PERSON",
+        imageUrl: input.imageUrl || null,
+        offered: input.offeredSkillNames.map(name => ({ name })),
+        needed: input.neededSkillNames.map(name => ({ name })),
     };
-  }
-
-  // 1. Validate Input using Zod schema
-  const validatedFields = CreateProposalSchema.safeParse(formData);
-
-  if (!validatedFields.success) {
-    // --- SERVER DEBUG LOG 2 ---
-    logger.log("Zod validation failed:", validatedFields.error.flatten().fieldErrors);
-    return {
-      success: false,
-      errors: validatedFields.error.flatten().fieldErrors,
-      message: 'Validation failed.',
-    };
-  }
-
-  const { title, description, modality, offeredSkillNames, neededSkillNames, imageUrl } = validatedFields.data;
-
-  try {
-    logger.log("Validation passed. Attempting to create proposal in DB...");
-    // 2. Get or Create Offered Skills
-    const offeredSkillsList = offeredSkillNames.split(',').map(s => s.trim()).filter(s => s);
-    const offeredSkillIds: string[] = [];
-
-    for (const name of offeredSkillsList) {
-      const skill = await prisma.skill.upsert({
-        where: { name },
-        update: {},
-        create: { name },
-      });
-      offeredSkillIds.push(skill.id);
-    }
-
-    // 3. Get or Create Needed Skills
-    const neededSkillsList = neededSkillNames.split(',').map(s => s.trim()).filter(s => s);
-    const neededSkillIds: string[] = [];
-
-    for (const name of neededSkillsList) {
-      const skill = await prisma.skill.upsert({
-        where: { name },
-        update: {},
-        create: { name },
-      });
-      neededSkillIds.push(skill.id);
-    }
-
-    // 4. Create the Proposal in the Database
-    const dbModality = modality === 'Remote' ? 'REMOTE' : 'IN_PERSON';
-
-    const proposal = await prisma.proposal.create({
-      data: {
-        ownerId: userId,
-        title,
-        description,
-        modality: dbModality,
-        status: 'OPEN',
-        imageUrl: imageUrl || null,
-        offeredSkills: {
-          connect: offeredSkillIds.map((id) => ({ id })),
-        },
-        neededSkills: {
-          connect: neededSkillIds.map(id => ({ id })),
-        },
-      },
-    });
-
-    logger.log("Proposal created successfully with ID:", proposal.id);
-
-    if (options.revalidate) {
-      revalidatePath('/dashboard');
-      revalidatePath('/'); // Update landing page recent posts
-    }
-
-    return {
-      success: true,
-      proposalId: proposal.id,
-      message: 'Proposal posted successfully!',
-    };
-
-  } catch (error) {
-    // --- SERVER DEBUG LOG 3 ---
-    logger.error('Server action error:', error);
-    return {
-      success: false,
-      message: 'Failed to create proposal due to an unexpected server error.',
-    };
-  }
 }
 
-// Wrapper for form actions if needed elsewhere
-export async function createProposalAction(
-  prevState: any,
-  formData: FormData
-) {
-  const rawData = {
-    title: formData.get("title") as string,
-    description: formData.get("description") as string,
-    modality: formData.get("modality") as "Remote" | "In-Person",
-    offeredSkillNames: formData.get("offeredSkillNames") as string,
-    neededSkillNames: formData.get("neededSkillNames") as string,
-    imageUrl: formData.get("imageUrl") as string,
-  };
-
-  const result = await createProposal(rawData);
-  return result;
+function refreshProposals() {
+    updateTag("proposals-public");
+    revalidatePath("/dashboard");
+    revalidatePath("/");
 }
 
-// --- Server Action: Update a Proposal ---
-export async function updateProposal(
-  proposalId: string,
-  formData: ProposalFormData
-) {
-  const userId = await getCurrentUserId();
-  if (!userId) return { success: false, message: "Not authenticated" };
+export async function createProposal(formData: ProposalFormData, options: { revalidate: boolean } = { revalidate: true }) {
+    const userId = await getCurrentUserId();
+    if (!userId) return { success: false, message: "You must be logged in to post a proposal." };
 
-  // 1. Validate Input
-  const validatedFields = CreateProposalSchema.safeParse(formData);
-  if (!validatedFields.success) {
-    return {
-      success: false,
-      errors: validatedFields.error.flatten().fieldErrors,
-      message: 'Validation failed.',
-    };
-  }
-
-  const { title, description, modality, offeredSkillNames, neededSkillNames, imageUrl } = validatedFields.data;
-
-  try {
-    const existingProposal = await prisma.proposal.findUnique({
-      where: { id: proposalId },
-    });
-
-    if (!existingProposal || existingProposal.ownerId !== userId) {
-      return { success: false, message: "Unauthorized or proposal not found." };
+    const input = proposalInput.safeParse(formData);
+    if (!input.success) {
+        return { success: false, errors: input.error.flatten().fieldErrors, message: "Validation failed." };
     }
 
-    // 2. Prepare Skills (Same logic as create)
-    const offeredSkillsList = offeredSkillNames.split(',').map(s => s.trim()).filter(s => s);
-    const offeredSkillIds: string[] = [];
-    for (const name of offeredSkillsList) {
-      const skill = await prisma.skill.upsert({ where: { name }, update: {}, create: { name } });
-      offeredSkillIds.push(skill.id);
+    try {
+        const proposal = await prisma.$transaction(async tx => {
+            const { offered, needed, ...fields } = await proposalData(tx, input.data);
+            return tx.proposal.create({
+                data: {
+                    ...fields, ownerId: userId,
+                    offeredSkills: { connect: offered },
+                    neededSkills: { connect: needed },
+                },
+            });
+        });
+
+        if (options.revalidate) refreshProposals();
+        return { success: true, proposalId: proposal.id, message: "Proposal posted successfully!" };
+    } catch {
+        console.error("Proposal creation failed.");
+        return { success: false, message: "Failed to create proposal due to an unexpected server error." };
     }
-
-    const neededSkillsList = neededSkillNames.split(',').map(s => s.trim()).filter(s => s);
-    const neededSkillIds: string[] = [];
-    for (const name of neededSkillsList) {
-      const skill = await prisma.skill.upsert({ where: { name }, update: {}, create: { name } });
-      neededSkillIds.push(skill.id);
-    }
-
-    // 3. Update DB
-    const dbModality = modality === 'Remote' ? 'REMOTE' : 'IN_PERSON';
-
-    await prisma.proposal.update({
-      where: { id: proposalId },
-      data: {
-        title,
-        description,
-        modality: dbModality,
-        imageUrl: imageUrl || null,
-        offeredSkills: {
-          set: [], // Disconnect all old
-          connect: offeredSkillIds.map((id) => ({ id })),
-        },
-        neededSkills: {
-          set: [], // Disconnect all old
-          connect: neededSkillIds.map(id => ({ id })),
-        },
-      },
-    });
-
-    revalidatePath('/dashboard');
-    revalidatePath('/');
-    return { success: true, message: 'Proposal updated successfully!' };
-
-  } catch (error) {
-    logger.error('Update Error:', error);
-    return { success: false, message: 'Failed to update proposal.' };
-  }
 }
 
-// --- Server Action: Delete a Proposal (RESTORED) ---
+export async function updateProposal(proposalId: string, formData: ProposalFormData) {
+    const userId = await getCurrentUserId();
+    if (!userId) return { success: false, message: "Not authenticated" };
+
+    const input = proposalInput.safeParse(formData);
+    if (!input.success) {
+        return { success: false, errors: input.error.flatten().fieldErrors, message: "Validation failed." };
+    }
+
+    try {
+        const updated = await prisma.$transaction(async tx => {
+            await lockProposal(tx, proposalId);
+            const proposal = await tx.proposal.findFirst({
+                where: { id: proposalId, ownerId: userId, status: "OPEN" },
+                select: { id: true },
+            });
+            if (!proposal) return false;
+            const { offered, needed, ...fields } = await proposalData(tx, input.data);
+            await tx.proposal.update({
+                where: { id: proposalId },
+                data: {
+                    ...fields,
+                    offeredSkills: { set: offered },
+                    neededSkills: { set: needed },
+                },
+            });
+            return true;
+        });
+
+        if (!updated) return { success: false, message: "Only open proposals you own can be edited." };
+        refreshProposals();
+        return { success: true, message: "Proposal updated successfully!" };
+    } catch {
+        console.error("Proposal update failed.");
+        return { success: false, message: "Failed to update proposal." };
+    }
+}
+
 export async function deleteProposal(proposalId: string) {
-  const userId = await getCurrentUserId();
-  if (!userId) return { success: false, message: 'Not authenticated' };
+    const userId = await getCurrentUserId();
+    if (!userId) return { success: false, message: "Not authenticated" };
 
-  try {
-    const proposal = await prisma.proposal.findUnique({
-      where: { id: proposalId },
-    });
+    try {
+        const result = await prisma.$transaction(async tx => {
+            await lockProposal(tx, proposalId);
+            return tx.proposal.deleteMany({
+                where: { id: proposalId, ownerId: userId, swaps: { none: {} } },
+            });
+        });
 
-    if (!proposal) {
-      return { success: false, message: 'Proposal not found.' };
+        if (result.count !== 1) {
+            return { success: false, message: "You can only delete proposals you own without swap history." };
+        }
+        refreshProposals();
+        return { success: true, message: "Proposal deleted successfully!" };
+    } catch {
+        console.error("Proposal deletion failed.");
+        return { success: false, message: "Failed to delete proposal." };
     }
-
-    if (proposal.ownerId !== userId) {
-      return { success: false, message: 'Unauthorized to delete this proposal.' };
-    }
-
-    // Explicitly delete related records since cascade might be failing in the DB
-    const swapsToDelete = await prisma.swap.findMany({
-      where: { proposalId },
-      select: { id: true }
-    });
-
-    const swapIds = swapsToDelete.map((s: any) => s.id);
-
-    await prisma.$transaction([
-      prisma.review.deleteMany({ where: { swapId: { in: swapIds } } }), // Delete reviews first
-      prisma.application.deleteMany({ where: { proposalId } }),
-      prisma.swap.deleteMany({ where: { proposalId } }),
-      prisma.proposal.delete({ where: { id: proposalId } }),
-    ]);
-
-    revalidatePath('/dashboard');
-    revalidatePath('/'); // Update landing page recent posts
-    return { success: true, message: 'Proposal deleted successfully.' };
-  } catch (error) {
-    logger.error("Delete Error:", error);
-    return { success: false, message: 'Failed to delete proposal.' };
-  }
 }

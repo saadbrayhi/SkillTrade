@@ -1,9 +1,10 @@
 "use client";
 
+import { getSupportLink } from "@/lib/app-url";
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Swap, Application } from "@/types/dashboard";
+import type { Swap, Application, User } from "@/types/dashboard";
 import { Zap, CheckCircle, XCircle, MoreVertical } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,7 @@ import styles from '../../../app/(dashboard)/dashboard/Dashboard.module.css';
 interface ActiveSwapsTabContentProps {
     applications: Application[];
     swaps: Swap[];
-    user: any;
+    user: { id: string };
     handleAccept: (id: string) => void;
     handleReject: (id: string) => void;
     handleComplete: (id: string) => void;
@@ -43,7 +44,7 @@ interface ActiveSwapsTabContentProps {
 
 const SwapCard = React.memo(({ swap, partner, currentUserId, onComplete, onCancel, onReview, hasReviewed }: {
     swap: Swap,
-    partner: any,
+    partner: User,
     currentUserId: string,
     onComplete: (id: string) => void,
     onCancel: (id: string) => void,
@@ -73,7 +74,7 @@ const SwapCard = React.memo(({ swap, partner, currentUserId, onComplete, onCance
                         <div className="absolute inset-0 bg-primary/30 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-all duration-1000 scale-150" />
                         <Avatar className="h-24 w-24 md:h-28 md:w-28 border-4 border-background shadow-[0_20px_50px_rgba(0,0,0,0.3)] relative z-10 transition-transform duration-700 group-hover:scale-110">
                             <AvatarImage src={partner.avatarUrl ?? undefined} className="object-cover" />
-                            <AvatarFallback className="bg-primary/10 text-primary font-black text-2xl md:text-3xl uppercase italic">{partner.name[0]}</AvatarFallback>
+                            <AvatarFallback className="bg-primary/10 text-primary font-black text-2xl md:text-3xl uppercase italic">{partner.name?.[0] || "?"}</AvatarFallback>
                         </Avatar>
                         <div className={cn(
                             "absolute -bottom-2 -right-2 w-10 h-10 border-4 border-background rounded-full z-20 shadow-xl flex items-center justify-center transition-all duration-500",
@@ -91,14 +92,14 @@ const SwapCard = React.memo(({ swap, partner, currentUserId, onComplete, onCance
                             )}>
                                 {swap.status} Exchange
                             </Badge>
-                            <ReputationBadge reputation={partner.reputation} size="sm" />
+                            {partner.reputation && <ReputationBadge reputation={partner.reputation} size="sm" />}
                             {partnerHasCompleted && swap.status === 'ACTIVE' && (
                                 <Badge className="bg-emerald-500 text-white animate-bounce-slow">Partner marked as complete</Badge>
                             )}
                         </div>
 
                         <h3 className="font-black text-2xl md:text-4xl tracking-tighter text-foreground group-hover:text-primary transition-colors duration-500 uppercase italic leading-none mb-2 break-all sm:break-normal line-clamp-2 sm:line-clamp-none">
-                            {partner.name}
+                            {partner.name || "Swap partner"}
                         </h3>
 
                         <div className="text-sm text-muted-foreground font-bold uppercase tracking-widest mt-4 opacity-80 flex items-center justify-center md:justify-start gap-3">
@@ -113,7 +114,7 @@ const SwapCard = React.memo(({ swap, partner, currentUserId, onComplete, onCance
                         <ChatModal
                             swapId={swap.id}
                             currentUserId={currentUserId}
-                            otherUserName={partner.name}
+                            otherUserName={partner.name || "Swap partner"}
                             triggerClassName="h-14 md:h-16 rounded-2xl bg-primary text-white hover:bg-primary/90 shadow-[0_15px_30px_rgba(var(--primary),0.3)] border-none px-6 md:px-8 font-black uppercase tracking-widest text-xs transition-all hover:scale-[1.05] active:scale-95"
                         />
                     </div>
@@ -169,7 +170,7 @@ const SwapCard = React.memo(({ swap, partner, currentUserId, onComplete, onCance
                             )}
                             <DropdownMenuSeparator className="my-3 opacity-10" />
                             <DropdownMenuItem asChild className="rounded-2xl font-black uppercase tracking-widest text-[10px] p-4 h-12 focus:bg-destructive/10 focus:text-destructive cursor-pointer text-destructive">
-                                <a href={`mailto:support@skilltrade.solutions?subject=Incident%20Report:%20${swap.proposal?.title}&body=Sync%20ID:%20${swap.id}`}>Report Incident</a>
+                                <a href={getSupportLink(`Incident Report: ${swap.proposal?.title ?? ""}`, `Sync ID: ${swap.id}`)}>Report Incident</a>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -257,7 +258,7 @@ ApplicationCard.displayName = "ApplicationCard";
 
 export const ActiveSwapsTabContent = React.memo(({ applications, swaps, user, handleAccept, handleReject, handleComplete, handleCancel, handleReview, scrolled, loadingId }: ActiveSwapsTabContentProps) => {
     const router = useRouter();
-    const pendingApps = applications.filter((a: any) => a.status === "PENDING");
+    const pendingApps = applications.filter(a => a.status === "PENDING");
 
     return (
         <div className="space-y-24 pb-20">
@@ -276,7 +277,7 @@ export const ActiveSwapsTabContent = React.memo(({ applications, swaps, user, ha
                         <div className="h-px flex-1 bg-border/50 hidden md:block mx-10 mb-2" />
                     </div>
                     <div className="grid gap-10 grid-cols-1 lg:grid-cols-2">
-                        {pendingApps.map((app: any) => (
+                        {pendingApps.map(app => (
                             <ApplicationCard
                                 key={app.id}
                                 app={app}
@@ -325,9 +326,9 @@ export const ActiveSwapsTabContent = React.memo(({ applications, swaps, user, ha
                     </div>
                 ) : (
                     <div className="grid gap-8 grid-cols-1">
-                        {swaps.map((swap: any) => {
+                        {swaps.map(swap => {
                             const partner = swap.teacherId === user.id ? swap.student : swap.teacher;
-                            const hasReviewed = swap.reviews?.some((r: any) => r.authorId === user.id);
+                            const hasReviewed = swap.reviews?.some(r => r.authorId === user.id) ?? false;
                             return <SwapCard key={swap.id} swap={swap} partner={partner} currentUserId={user.id} onComplete={handleComplete} onCancel={handleCancel} onReview={handleReview} hasReviewed={hasReviewed} />;
                         })}
                     </div>

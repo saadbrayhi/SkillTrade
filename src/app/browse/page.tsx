@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 
 import Footer from "@/components/landing/Footer";
 import Navbar from "@/components/landing/Navbar";
 import SearchSection from "@/components/features/search/SearchSection";
 import { getCurrentUserId } from "@/lib/auth";
+
+export const metadata: Metadata = { alternates: { canonical: "/browse" } };
 
 export default async function BrowsePage() {
   const userId = await getCurrentUserId();

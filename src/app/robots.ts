@@ -1,16 +1,9 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from "next";
+import { getAppOrigin } from "@/lib/app-url";
 
 export default function robots(): MetadataRoute.Robots {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.skilltrade.solutions'
-
     return {
-        rules: [
-            {
-                userAgent: '*',
-                allow: '/',
-                disallow: ['/api/', '/dashboard/', '/profile/'],
-            },
-        ],
-        sitemap: `${baseUrl}/sitemap.xml`,
-    }
+        rules: { userAgent: "*", disallow: ["/api/", "/dashboard", "/profile"] },
+        sitemap: new URL("/sitemap.xml", getAppOrigin()).href,
+    };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { getSupportLink } from "@/lib/app-url";
 import { useState, useEffect } from "react";
 import {
     Dialog,
@@ -212,10 +213,15 @@ export function ProposalDetailsModal({
                                         <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block">Teach</span>
                                         <div className="flex flex-wrap gap-2">
                                             {proposal.offeredSkills && proposal.offeredSkills.length > 0 ? (
-                                                (Array.isArray(proposal.offeredSkills) ? proposal.offeredSkills : [proposal.offeredSkills]).map((s: any, i: number) => {
-                                                    const isEndorsed = proposal.owner?.skills?.some((us: any) => us.skillId === s.id && us.source === "ENDORSED");
+                                                (proposal.offeredSkills ?? []).map((s, i) => {
+                                                    const skillId = "id" in s ? s.id : s.skill.id;
+                                                    const isEndorsed = proposal.owner?.skills?.some(us =>
+                                                        "skill" in us
+                                                            ? us.skill.id === skillId && (us.source ?? us.skill.source) === "ENDORSED"
+                                                            : us.id === skillId && us.source === "ENDORSED"
+                                                    );
                                                     return (
-                                                        <div key={s.id || i} className="relative group/skill">
+                                                        <div key={skillId || i} className="relative group/skill">
                                                             <Badge variant="secondary" className={cn(
                                                                 "px-4 py-2 rounded-xl text-sm font-black italic flex items-center gap-2 transition-all",
                                                                 isEndorsed
@@ -244,8 +250,8 @@ export function ProposalDetailsModal({
                                         <span className="text-[10px] font-black uppercase tracking-widest text-orange-500 block">Seek</span>
                                         <div className="flex flex-wrap gap-2">
                                             {neededSkills.map((s, i) => (
-                                                <Badge key={(s as any).id || i} variant="secondary" className="bg-orange-500/10 text-orange-600 border-none px-4 py-2 rounded-xl text-sm font-black italic">
-                                                    {getSkillName(s as any)}
+                                                <Badge key={s.id || i} variant="secondary" className="bg-orange-500/10 text-orange-600 border-none px-4 py-2 rounded-xl text-sm font-black italic">
+                                                    {getSkillName(s)}
                                                 </Badge>
                                             ))}
                                         </div>
@@ -288,7 +294,7 @@ export function ProposalDetailsModal({
                         <div className="w-full md:w-auto hidden md:block">
                             {!isOwner && (
                                 <Button variant="ghost" size="sm" className="font-bold text-muted-foreground uppercase tracking-widest text-[9px] hover:text-destructive transition-colors" asChild>
-                                    <a href={`mailto:support@skilltrade.solutions?subject=Report%20Proposal:%20${proposal.title}&body=Proposal%20ID:%20${proposal.id}%0A%0AReason%20for%20reporting:`}>
+                                    <a href={getSupportLink(`Report Proposal: ${proposal.title}`, `Proposal ID: ${proposal.id}\n\nReason for reporting:`)}>
                                         Flag Content
                                     </a>
                                 </Button>

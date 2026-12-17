@@ -26,18 +26,31 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setTheme] = useState<Theme>('programmer');
   const [accentColor, setAccentColor] = useState<AccentColor>('indigo');
 
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const storedTheme = localStorage.getItem('theme') as Theme | null;
-    const storedAccent = localStorage.getItem('accentColor') as AccentColor | null;
-    if (storedTheme) setTheme(storedTheme);
-    if (storedAccent) setAccentColor(storedAccent);
+    const frame = requestAnimationFrame(() => {
+      try {
+        const storedTheme = localStorage.getItem("theme");
+        if (storedTheme === "programmer" || storedTheme === "elite-light" ||
+            storedTheme === "elite-dark" || storedTheme === "cybersecurity") {
+          setTheme(storedTheme);
+        }
+        const storedAccent = localStorage.getItem("accentColor");
+        if (storedAccent && Object.hasOwn(ACCENTS, storedAccent)) setAccentColor(storedAccent as AccentColor);
+      } catch {
+        // Keep defaults when storage is unavailable.
+      } finally {
+        setLoaded(true);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
+    if (!loaded) return;
     const root = document.documentElement;
     root.classList.remove('programmer', 'elite-light', 'elite-dark', 'cybersecurity', 'light', 'dark');
     root.classList.add(theme);
-    localStorage.setItem('theme', theme);
 
     // Dynamic Accent Injection (Scoped to iOS Elite themes)
     if (theme === 'elite-light' || theme === 'elite-dark') {
@@ -48,8 +61,13 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       root.style.removeProperty('--primary');
       root.style.removeProperty('--ring');
     }
-    localStorage.setItem('accentColor', accentColor);
-  }, [theme, accentColor]);
+    try {
+      localStorage.setItem("theme", theme);
+      localStorage.setItem("accentColor", accentColor);
+    } catch {
+      // Settings still work for the current page.
+    }
+  }, [loaded, theme, accentColor]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, accentColor, setAccentColor }}>
