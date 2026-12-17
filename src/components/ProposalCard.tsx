@@ -108,7 +108,7 @@ export function ProposalCard({
     : <MapPin size={14} className="text-indigo-400" />;
 
   // Extract skill names safely from various possible structures
-  const getSkillName = (s: any) => (typeof s === 'string' ? s : s.name || s.skill?.name || "N/A");
+  const getSkillName = (s: { name?: string; skill?: { name: string } } | string) => typeof s === "string" ? s : s.name || s.skill?.name || "N/A";
 
   const offeredSkillsList = proposal.offeredSkills
     ? (Array.isArray(proposal.offeredSkills) ? proposal.offeredSkills : [proposal.offeredSkills])

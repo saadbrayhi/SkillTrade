@@ -2,7 +2,7 @@
 
 import { useTheme, Theme } from "@/context/ThemeContext";
 import { useAudio } from "@/hooks/use-audio";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const ATMOSPHERE_NAMES: Record<Theme, string> = {
@@ -16,23 +16,23 @@ export function AtmosphereTransition() {
     const { theme } = useTheme();
     const { playSound } = useAudio(); // Added useAudio hook
     const [showTransition, setShowTransition] = useState(false);
-    const [currentTheme, setCurrentTheme] = useState(theme);
+    const previousTheme = useRef(theme);
 
     useEffect(() => {
-        if (theme !== currentTheme) {
+        if (theme === previousTheme.current) return;
+        previousTheme.current = theme;
+
+        let timer: ReturnType<typeof setTimeout>;
+        const frame = requestAnimationFrame(() => {
             setShowTransition(true);
-            setCurrentTheme(theme);
-
-            // Signature “stamp” (keep subtle)
             playSound("hub_enter", 0.35, theme);
-
-            const timer = setTimeout(() => {
-                setShowTransition(false);
-            }, 2000);
-
-            return () => clearTimeout(timer);
-        }
-    }, [theme, currentTheme, playSound]); // Added playSound to dependency array
+            timer = setTimeout(() => setShowTransition(false), 2000);
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            clearTimeout(timer);
+        };
+    }, [theme, playSound]);
 
     return (
         <AnimatePresence>
@@ -54,7 +54,7 @@ export function AtmosphereTransition() {
                             Atmosphere Recalibrated
                         </div>
                         <div className="text-6xl font-playfair italic font-bold text-foreground">
-                            {ATMOSPHERE_NAMES[currentTheme]}
+                            {ATMOSPHERE_NAMES[theme]}
                         </div>
                         <motion.div
                             className="mt-8 h-1 w-64 mx-auto bg-primary/20 rounded-full overflow-hidden"

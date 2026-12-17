@@ -19,14 +19,20 @@ interface BrowseTabContentProps {
 export const BrowseTabContent = React.memo(({ publicOnlyProposals, scrolled, topMentors = [] }: BrowseTabContentProps) => {
     const topRanked = topMentors && topMentors.length > 0 ? topMentors.slice(0, 3) : [];
 
-    let displayMentors: any[] = topRanked;
+    type Mentor = {
+        id: string;
+        name: string;
+        avatarUrl?: string | null;
+        reputation?: LeaderboardEntry["reputation"];
+    };
+    let displayMentors: Mentor[] = topRanked;
     if (displayMentors.length === 0) {
-        const uniqueOwners = new Map();
+        const uniqueOwners = new Map<string, Mentor>();
         publicOnlyProposals.forEach(p => {
             if (p.owner && !uniqueOwners.has(p.ownerId)) {
                 uniqueOwners.set(p.ownerId, {
                     id: p.ownerId,
-                    name: p.owner.name,
+                    name: p.owner.name || "Community member",
                     avatarUrl: p.owner.avatarUrl,
                     reputation: p.owner.reputation
                 });

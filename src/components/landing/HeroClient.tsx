@@ -31,10 +31,13 @@ export default function HeroClient({ children, userId }: HeroClientProps) {
             specs.tier === 'high' ? 25 :
                 specs.tier === 'medium' ? 15 : 5;
 
-        setParticles([...Array(particleCount)].map(() => ({
-            left: `${Math.random() * 100}%`,
-            top: `${Math.random() * 100}%`,
-        })));
+        const frame = requestAnimationFrame(() => {
+            setParticles(Array.from({ length: particleCount }, () => ({
+                left: `${Math.random() * 100}%`,
+                top: `${Math.random() * 100}%`,
+            })));
+        });
+        return () => cancelAnimationFrame(frame);
     }, [specs?.tier]);
 
     useGSAP(() => {
@@ -43,32 +46,23 @@ export default function HeroClient({ children, userId }: HeroClientProps) {
 
         // We can find the title by class since we can't easily pass a ref to a server component child's specific node deeply
         const titleElement = container.current?.querySelector(`.${styles.heroTitle}`) as HTMLElement;
-        const originalHTML = titleElement?.innerHTML;
+        const originalNodes = titleElement && Array.from(titleElement.childNodes, node => node.cloneNode(true));
 
-        const splitTextWithLines = (element: HTMLElement): void => {
-            if (!element || !originalHTML) return;
-
-            const processNode = (node: Node): string => {
-                if (node.nodeType === Node.TEXT_NODE) {
-                    const text = node.textContent || "";
-                    return text.split("").map((c: string) =>
-                        `<span class="char" style="display:inline-block; transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden;">${c === " " ? "&nbsp;" : c}</span>`
-                    ).join("");
-                } else if (node.nodeType === Node.ELEMENT_NODE) {
-                    const el = node as HTMLElement;
-                    if (el.tagName === "BR") return "<br>";
-                    const content = Array.from(el.childNodes).map(processNode).join("");
-                    const attributes = Array.from(el.attributes)
-                        .map(attr => `${attr.name}="${attr.value}"`)
-                        .join(" ");
-                    return `<${el.tagName.toLowerCase()} ${attributes}>${content}</${el.tagName.toLowerCase()}>`;
+        const splitTitle = (element: HTMLElement) => {
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            const textNodes: Text[] = [];
+            while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
+            for (const node of textNodes) {
+                const characters = document.createDocumentFragment();
+                for (const character of node.data) {
+                    const span = document.createElement("span");
+                    span.className = "char";
+                    span.style.cssText = "display:inline-block; transform:translateZ(0); -webkit-backface-visibility:hidden; backface-visibility:hidden";
+                    span.textContent = character === " " ? "\u00a0" : character;
+                    characters.append(span);
                 }
-                return "";
-            };
-
-            const tempDiv = document.createElement("div");
-            tempDiv.innerHTML = originalHTML;
-            element.innerHTML = Array.from(tempDiv.childNodes).map(processNode).join("");
+                node.replaceWith(characters);
+            }
         };
 
         // Unified Smart Animation Sequence
@@ -78,7 +72,7 @@ export default function HeroClient({ children, userId }: HeroClientProps) {
         const isUltra = specs?.tier === 'ultra';
 
         if (isUltra && titleElement) {
-            splitTextWithLines(titleElement);
+            splitTitle(titleElement);
         }
 
         const chars = gsap.utils.toArray<HTMLElement>(".char");
@@ -203,7 +197,7 @@ export default function HeroClient({ children, userId }: HeroClientProps) {
             });
         };
 
-        container.current?.addEventListener("mousemove", handleMouseMove, { passive: true } as any);
+        container.current?.addEventListener("mousemove", handleMouseMove, { passive: true });
 
         // Enhanced Magnetic Button Effect with Spring Physics
         const magneticBtns = container.current?.querySelectorAll(".proto-btn") as NodeListOf<HTMLElement>;
@@ -250,8 +244,8 @@ export default function HeroClient({ children, userId }: HeroClientProps) {
         });
 
         return () => {
-            if (titleElement && originalHTML) {
-                titleElement.innerHTML = originalHTML;
+            if (titleElement && originalNodes) {
+                titleElement.replaceChildren(...originalNodes);
             }
             container.current?.removeEventListener("mousemove", handleMouseMove);
         };

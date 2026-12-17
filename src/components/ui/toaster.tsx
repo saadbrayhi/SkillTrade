@@ -8,13 +8,13 @@ import {
     ToastTitle,
     ToastViewport,
 } from "@/components/ui/toast"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast, type ToasterToast } from "@/components/ui/use-toast"
 import { useAudioContext } from "@/context/AudioContext"
 import { cn } from "@/lib/utils"
 import { AlertCircle, CheckCircle2, Info, Loader2 } from "lucide-react"
 import { useEffect } from "react"
 
-function ToastItem({ id, title, description, action, variant, ...props }: any) {
+function ToastItem({ id, title, description, action, variant, ...props }: ToasterToast) {
     const { playSound } = useAudioContext();
 
     useEffect(() => {

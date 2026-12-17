@@ -1,5 +1,6 @@
 "use client";
 
+import { getSupportLink } from "@/lib/app-url";
 import React, { useState } from 'react';
 import { Mail, MessageSquare, Globe, ArrowRight, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,7 @@ export default function Contact() {
                                 </div>
                                 <div>
                                     <h4 className="font-black uppercase tracking-widest text-xs mb-1">Direct Support</h4>
-                                    <a href="mailto:ahmadalkadri2002@gmail.com" className="text-lg font-bold hover:text-primary transition-colors">ahmadalkadri2002@gmail.com</a>
+                                    <a href={getSupportLink("SkillTrade support", "")} className="text-lg font-bold hover:text-primary transition-colors">Contact SkillTrade</a>
                                 </div>
                             </div>
 
@@ -71,7 +72,7 @@ export default function Contact() {
                                 </div>
                                 <div>
                                     <h4 className="font-black uppercase tracking-widest text-xs mb-1">Community Discord</h4>
-                                    <p className="text-lg font-bold">Join 10k+ Members</p>
+                                    <p className="text-lg font-bold">Connect with other members</p>
                                 </div>
                             </div>
                         </div>
@@ -85,7 +86,7 @@ export default function Contact() {
                                         <CheckCircle className="w-10 h-10" />
                                     </div>
                                     <h3 className="text-2xl font-black mb-2 uppercase tracking-tighter">Message Sent!</h3>
-                                    <p className="text-muted-foreground font-medium">We'll get back to you at ahmadalkadri2002@gmail.com shortly.</p>
+                                    <p className="text-muted-foreground font-medium">We&apos;ll respond to the email you provided.</p>
                                 </div>
                             ) : (
                                 <form className="space-y-8" onSubmit={handleSubmit}>

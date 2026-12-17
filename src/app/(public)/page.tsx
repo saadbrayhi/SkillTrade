@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import React from "react";
 import Navbar from "@/components/landing/Navbar";
 import LandingLayout from "@/components/landing/LandingLayout";
@@ -9,6 +10,8 @@ import RecentReviews from "@/components/landing/RecentReviews";
 import { getCurrentUserId } from "@/actions/auth";
 import { listPublicProposals } from "@/actions/proposals";
 import { getPublicReviews } from "@/actions/reviews";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const [userId, proposals, reviews] = await Promise.all([

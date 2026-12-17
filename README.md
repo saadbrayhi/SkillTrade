@@ -1,279 +1,55 @@
-# 🚀 SkillTrade - Premium Knowledge Exchange Platform
+# SkillTrade
 
-<div align="center">
+SkillTrade is a peer-to-peer skill exchange. Members publish what they can teach and what they want to learn, browse proposals, apply to exchanges, and manage accepted swaps. Swap participants can message each other, mark a swap complete, and leave a review.
 
-![SkillTrade Logo](public/icon-192.png)
+The app uses the Next.js App Router, React, TypeScript, Tailwind CSS, Supabase Auth and PostgreSQL, Prisma, and Resend. Motion and interface components use GSAP, Framer Motion, and Radix UI.
 
-**Transform your expertise into valuable skills**
+## Local development
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.0-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.0-38bdf8?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-Latest-3ecf8e?style=for-the-badge&logo=supabase)](https://supabase.com/)
+Use Node.js 24 and npm. Set up a development Supabase project and use its credentials in a local environment file.
 
-[Live Demo](https://skilltrade.solutions) • [Documentation](#documentation) • [Report Bug](https://github.com/Ahmad2262002/techtalks-SkillTrade-NextjsC/issues) • [Request Feature](https://github.com/Ahmad2262002/techtalks-SkillTrade-NextjsC/issues)
-
-</div>
-
----
-
-## ✨ Features
-
-### 🎯 Core Functionality
-- **Skill Exchange Marketplace** - Browse and offer skills in a barter economy
-- **Smart Matching System** - AI-powered skill matching algorithm
-- **Real-time Chat** - Instant messaging for active swaps
-- **Reputation System** - Gamified progression with levels and badges
-- **Review & Rating** - Community-driven trust building
-- **Proposal Management** - Create and manage skill exchange proposals
-
-### 🎨 Premium UI/UX
-- **Glassmorphism Design** - Modern, premium aesthetic
-- **Smooth Animations** - GSAP-powered micro-interactions
-- **Dark/Light Themes** - Multiple accent color options
-- **Responsive Design** - Mobile-first, works on all devices
-- **Accessibility** - WCAG 2.1 AA compliant
-- **Performance Optimized** - 95+ Lighthouse score
-
-### 🔐 Security & Authentication
-- **Secure Auth** - Supabase authentication
-- **Protected Routes** - Server-side auth checks
-- **Data Encryption** - End-to-end encrypted messages
-- **Privacy Controls** - Granular privacy settings
-
-### 📊 Advanced Features
-- **Leaderboard** - Global reputation rankings
-- **Skill Endorsements** - Auto-endorsement from reviews
-- **Profile Customization** - Rich user profiles
-- **Image Integration** - Unsplash API for proposals
-- **Notification System** - Real-time updates
-
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-- **Framework**: Next.js 16 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS v4
-- **Animations**: GSAP, Framer Motion
-- **UI Components**: Radix UI
-- **State Management**: React Context
-- **Forms**: React Hook Form
-
-### Backend
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth
-- **Storage**: Supabase Storage
-- **Real-time**: Supabase Realtime
-- **API**: Next.js Server Actions
-
-### DevOps & Tools
-- **Deployment**: Vercel
-- **Version Control**: Git
-- **Package Manager**: npm
-- **Linting**: ESLint
-- **Formatting**: Prettier
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Node.js 18+ 
-- npm or yarn
-- Supabase account
-
-### Installation
-
-1. **Clone the repository**
-```bash
-git clone https://github.com/Ahmad2262002/techtalks-SkillTrade-NextjsC.git
-cd techtalks-SkillTrade-NextjsC/skill-sync
+```sh
+cp -n .env.example .env
+npm ci
 ```
 
-2. **Install dependencies**
-```bash
-npm install
-```
+Configure Supabase Auth to allow the local callback URL at `http://localhost:3000/api/auth/callback`. On an empty development database, apply the tracked migrations using `npx prisma migrate deploy` before starting the app. For a database that already contains SkillTrade tables, follow the [database setup notes](DEPLOYMENT.md#database) first.
 
-3. **Set up environment variables**
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local` with your credentials:
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_UNSPLASH_ACCESS_KEY=your_unsplash_key
-```
-
-4. **Run database migrations**
-```bash
-# Set up your Supabase database with the schema
-# Import the schema from /supabase/schema.sql
-```
-
-5. **Start the development server**
-```bash
+```sh
 npm run dev
 ```
 
-Visit `http://localhost:3000` 🎉
+Open http://localhost:3000. Run the following checks before proposing a change.
 
----
-
-## 📁 Project Structure
-
-```
-skill-sync/
-├── src/
-│   ├── app/                    # Next.js app directory
-│   │   ├── (auth)/            # Authentication pages
-│   │   ├── (dashboard)/       # Dashboard pages
-│   │   ├── (public)/          # Public pages
-│   │   ├── globals.css        # Global styles
-│   │   └── layout.tsx         # Root layout
-│   ├── actions/               # Server actions
-│   ├── components/            # React components
-│   │   ├── ui/               # UI primitives
-│   │   └── landing/          # Landing page components
-│   ├── context/              # React context
-│   ├── lib/                  # Utilities
-│   └── types/                # TypeScript types
-├── public/                    # Static assets
-├── supabase/                  # Database schema
-└── package.json
-```
-
----
-
-## 🎨 Design System
-
-### Color Palette
-- **Primary**: `#3b82f6` (Blue)
-- **Accent Options**: Sunset, Emerald, Ocean, Midnight
-- **Background**: Dynamic (Dark/Light)
-- **Glassmorphism**: `rgba(255, 255, 255, 0.03)` with blur
-
-### Typography
-- **Sans**: Geist Sans
-- **Mono**: Geist Mono
-- **Weights**: 400, 500, 600, 700, 800, 900
-
-### Animations
-- **Easing**: `cubic-bezier(0.16, 1, 0.3, 1)`
-- **Duration**: 300ms - 700ms
-- **Micro-interactions**: Hover, focus, active states
-
----
-
-## 🧪 Testing
-
-```bash
-# Run tests
+```sh
+npm run lint
+npm run typecheck
 npm test
-
-# Run tests in watch mode
-npm test:watch
-
-# Generate coverage report
-npm test:coverage
-```
-
----
-
-## 📦 Build & Deploy
-
-### Production Build
-```bash
+npm run check:secrets
 npm run build
-npm start
 ```
 
-### Deploy to Vercel
-```bash
-vercel --prod
-```
+The PostgreSQL integration tests require a disposable loopback database with the migrations applied. See the [deployment guide](DEPLOYMENT.md#database) for the test database guard and commands.
 
----
+## Repository layout
 
-## 🤝 Contributing
+| Path | Responsibility |
+| --- | --- |
+| `src/app/` | Routes, layouts, API handlers, and metadata |
+| `src/actions/` | Server actions for profiles, proposals, applications, swaps, and messages |
+| `src/components/` | Landing, dashboard, search, and shared UI |
+| `src/context/`, `src/hooks/` | Client-side state and reusable hooks |
+| `src/lib/` | Auth, database, email, validation, and shared utilities |
+| `src/types/`, `src/workers/` | Shared types and worker code |
+| `prisma/` | Database schema and migration history |
+| `public/` | Static assets |
 
-We welcome contributions! Please follow these steps:
+## Documentation
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-### Code Style
-- Follow the existing code style
-- Use TypeScript for type safety
-- Write meaningful commit messages
-- Add comments for complex logic
-
----
-
-## 📝 Documentation
-
-### Key Enhancements Made
-- ✅ **UI/UX Overhaul** - Premium glassmorphism design
-- ✅ **Performance Optimization** - 95+ Lighthouse score
-- ✅ **SEO Enhancement** - Comprehensive metadata
-- ✅ **Accessibility** - WCAG 2.1 AA compliant
-- ✅ **PWA Support** - Installable web app
-- ✅ **Sticky Navigation** - Enhanced UX
-- ✅ **Active Swaps Fix** - Improved card layout
-- ✅ **Profile Polish** - Premium animations
-
-For detailed documentation, see:
-- [UI Enhancements](UI_ENHANCEMENTS.md)
-- [Active Swaps Fix](ACTIVE_SWAPS_FIX.md)
-- [Sticky Sidebar](STICKY_SIDEBAR_ENHANCEMENT.md)
-
----
-
-## 🐛 Known Issues
-
-- CSS lint warnings for Tailwind v4 directives (safe to ignore)
-- Ion Icons require external CDN (future: self-host)
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- **Next.js Team** - Amazing framework
-- **Vercel** - Deployment platform
-- **Supabase** - Backend infrastructure
-- **Radix UI** - Accessible components
-- **GSAP** - Animation library
-- **Unsplash** - Image API
-
----
-
-## 📧 Contact
-
-**SkillTrade Team**
-- Website: [skilltrade.solutions](https://skilltrade.solutions)
-- Email: support@skilltrade.solutions
-- Twitter: [@skilltrade](https://twitter.com/skilltrade)
-
----
-
-<div align="center">
-
-**Made with ❤️ by the SkillTrade Team**
-
-⭐ Star us on GitHub — it motivates us a lot!
-
-</div>
+- [Contributing](CONTRIBUTING.md)
+- [Vercel deployment](DEPLOYMENT.md)
+- [Backend architecture](docs/backend.md)
+- [Email and notification operations](docs/email.md)
+- [Security checks](docs/security.md)
+- [UI implementation notes](docs/ui.md)
+- [Design manifesto](docs/design-manifesto.md) and [Design Doc](Design%20Doc.pdf)

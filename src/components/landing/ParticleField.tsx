@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { detectPerformanceTier, getParticleCount } from "@/lib/performance";
 
 interface Particle {
@@ -17,7 +17,6 @@ export default function ParticleField() {
     const particlesRef = useRef<Particle[]>([]);
     const mouseRef = useRef({ x: 0, y: 0 });
     const animationRef = useRef<number>(0);
-    const [tier, setTier] = useState<string>('medium');
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -30,7 +29,7 @@ export default function ParticleField() {
         const perfMetrics = detectPerformanceTier();
         const isLowEnd = perfMetrics.tier === 'low';
         const isUltra = perfMetrics.tier === 'ultra';
-        setTier(perfMetrics.tier);
+        canvas.style.opacity = isLowEnd ? "0.3" : "0.6";
 
         // Track visibility with IntersectionObserver
         let isVisible = true;
@@ -55,7 +54,7 @@ export default function ParticleField() {
             canvas.height = window.innerHeight;
         };
         resizeCanvas();
-        window.addEventListener("resize", resizeCanvas, { passive: true } as any);
+        window.addEventListener("resize", resizeCanvas, { passive: true });
 
         // Initialize particles with performance-based count
         const particleCount = getParticleCount(perfMetrics.tier);
@@ -72,7 +71,7 @@ export default function ParticleField() {
         const handleMouseMove = (e: MouseEvent) => {
             mouseRef.current = { x: e.clientX, y: e.clientY };
         };
-        window.addEventListener("mousemove", handleMouseMove, { passive: true } as any);
+        window.addEventListener("mousemove", handleMouseMove, { passive: true });
 
         // Animation loop
         const animate = () => {
@@ -162,8 +161,7 @@ export default function ParticleField() {
     return (
         <canvas
             ref={canvasRef}
-            className="fixed inset-0 pointer-events-none z-0"
-            style={{ opacity: tier === 'low' ? 0.3 : 0.6 }}
+            className="fixed inset-0 pointer-events-none z-0 opacity-60"
         />
     );
 }

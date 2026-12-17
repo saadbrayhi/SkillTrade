@@ -19,28 +19,39 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const [isMuted, setIsMuted] = useState(false);
     const sounds = useRef<Record<string, HTMLAudioElement>>({});
 
+    const [loaded, setLoaded] = useState(false);
     useEffect(() => {
-        if (typeof window === 'undefined') return;
-
-        // Load settings from localStorage
-        const savedVolume = localStorage.getItem('skilltrade_audio_volume');
-        const savedMuted = localStorage.getItem('skilltrade_audio_muted');
-
-        if (savedVolume) setVolume(parseFloat(savedVolume));
-        if (savedMuted) setIsMuted(savedMuted === 'true');
+        const frame = requestAnimationFrame(() => {
+            try {
+                const savedVolume = localStorage.getItem("skilltrade_audio_volume");
+                const savedMuted = localStorage.getItem("skilltrade_audio_muted");
+                const value = savedVolume === null ? NaN : Number(savedVolume);
+                if (Number.isFinite(value) && value >= 0 && value <= 1) setVolume(value);
+                if (savedMuted !== null) setIsMuted(savedMuted === "true");
+            } catch {
+                // Keep defaults when storage is unavailable.
+            } finally {
+                setLoaded(true);
+            }
+        });
+        return () => cancelAnimationFrame(frame);
     }, []);
 
-    // Persist settings
     useEffect(() => {
-        localStorage.setItem('skilltrade_audio_volume', volume.toString());
-        localStorage.setItem('skilltrade_audio_muted', isMuted.toString());
-    }, [volume, isMuted]);
+        if (!loaded) return;
+        try {
+            localStorage.setItem("skilltrade_audio_volume", volume.toString());
+            localStorage.setItem("skilltrade_audio_muted", isMuted.toString());
+        } catch {
+            // Settings still work for the current page.
+        }
+    }, [loaded, volume, isMuted]);
 
     const playSynthFallback = (type: SoundType) => {
         if (typeof window === 'undefined') return;
 
         try {
-            const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+            const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
             if (!AudioContextClass) return;
 
             const ctx = new AudioContextClass();

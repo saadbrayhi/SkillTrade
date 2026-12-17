@@ -1,8 +1,8 @@
 'use server';
 
-import { prisma } from "@/lib/prisma";
+import { prisma, publicUserFields } from "@/lib/prisma";
 import { getCurrentUserId } from "@/actions/auth";
-import { getReputationStats, getBatchReputationStats } from "./reviews";
+import { getBatchReputationStats } from "./reviews";
 import { unstable_cache } from "next/cache";
 
 /* -------------------------------------------------------------------------- */
@@ -59,7 +59,8 @@ export async function getMyProposals() {
       applications: {
         include: {
           applicant: {
-            include: {
+            select: {
+              ...publicUserFields,
               skills: { where: { isVisible: true }, include: { skill: true } }
             }
           }
@@ -77,90 +78,35 @@ export async function getMySwapsAndInteractions() {
   const userId = await getCurrentUserId();
   if (!userId) throw new Error("Not authenticated");
 
-  // 1. Fetch Swaps
-  const swapsAsTeacher = await prisma.swap.findMany({
-    where: { teacherId: userId },
+  const swaps = await prisma.swap.findMany({
+    where: { OR: [{ teacherId: userId }, { studentId: userId }] },
     include: {
       proposal: { include: { offeredSkills: true, neededSkills: true } },
-      teacher: true,
-      student: true,
-      reviews: true,
+      teacher: { select: publicUserFields },
+      student: { select: publicUserFields },
+      reviews: { select: { authorId: true } },
+      _count: { select: { messages: { where: { receiverId: userId, isRead: false } } } },
     },
-    orderBy: { startedAt: "desc" },
-    take: 20
+    orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+    take: 20,
   });
 
-  const swapsAsStudent = await prisma.swap.findMany({
-    where: { studentId: userId },
+  const receivedApplications = await prisma.application.findMany({
+    where: { proposal: { ownerId: userId }, status: "PENDING" },
     include: {
-      proposal: { include: { offeredSkills: true, neededSkills: true } },
-      teacher: true,
-      student: true,
-      reviews: true,
-      messages: {
+      proposal: { include: { neededSkills: true, offeredSkills: true } },
+      applicant: {
         select: {
-          id: true,
-          isRead: true,
-          receiverId: true,
-        }
+          ...publicUserFields,
+          skills: { where: { isVisible: true }, include: { skill: true } },
+        },
       },
     },
-    orderBy: { startedAt: "desc" },
-    take: 20
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 20,
   });
-
-  const swaps = [...swapsAsTeacher, ...swapsAsStudent]
-    .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
-    .slice(0, 20);
-
-  // 2. Fetch Received Applications (Optimized: only if not already fetched in MyProposals)
-  // We need applications received on my proposals
-  const myProposals = await prisma.proposal.findMany({
-    where: { ownerId: userId },
-    include: {
-      applications: {
-        include: {
-          applicant: {
-            include: {
-              skills: { where: { isVisible: true }, include: { skill: true } }
-            }
-          }
-        },
-        orderBy: { createdAt: "desc" }
-      }
-    }
-  });
-
-  const receivedApplications = myProposals.flatMap((p: any) =>
-    p.applications.map((app: any) => ({ ...app, proposal: p }))
-  ).sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 20);
 
   return { swaps, receivedApplications };
-}
-
-// Legacy wrapper if needed, or we can just remove it.
-// Kept for backward compatibility if any client code relies on the exact shape,
-// but we will mainly use the granular ones below.
-export async function getDashboardOverview() {
-  const [userBasic, myProposals, interactions, reputation, sentApps] = await Promise.all([
-    getDashboardUserBasic(),
-    getMyProposals(),
-    getMySwapsAndInteractions(),
-    getReputationStats((await getCurrentUserId())!),
-    getMySentApplications()
-  ]);
-
-  if (!userBasic) throw new Error("User not found");
-
-  return {
-    user: userBasic,
-    proposals: myProposals,
-    applications: interactions.receivedApplications,
-    sentApplications: sentApps,
-    swaps: interactions.swaps,
-    reputation, // Calculated on the fly, fast enough
-  };
 }
 
 const getCachedLeaderboardV5 = unstable_cache(
@@ -182,7 +128,7 @@ const getCachedLeaderboardV5 = unstable_cache(
 
 export async function getLeaderboard() {
   const users = await getCachedLeaderboardV5();
-  const userIds = users.map((u: any) => u.id);
+  const userIds = users.map(u => u.id);
 
   const [statsMap, userAvatars] = await Promise.all([
     getBatchReputationStats(userIds),
@@ -192,12 +138,13 @@ export async function getLeaderboard() {
     })
   ]);
 
-  const avatarMap = Object.fromEntries(userAvatars.map((u: any) => [u.id, u.avatarUrl]));
+  const avatarMap = Object.fromEntries(userAvatars.map(u => [u.id, u.avatarUrl]));
 
-  return users.map((user: any) => ({
+  return users.map(user => ({
     ...user,
+    name: user.name || "Community member",
     reputation: statsMap[user.id],
     avatarUrl: avatarMap[user.id]
-  })).sort((a: any, b: any) => (b.reputation?.reputationPoints || 0) - (a.reputation?.reputationPoints || 0))
+  })).sort((a, b) => (b.reputation?.reputationPoints || 0) - (a.reputation?.reputationPoints || 0))
     .slice(0, 10); // Return top 10
 }

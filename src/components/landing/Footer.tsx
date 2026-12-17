@@ -1,5 +1,6 @@
 "use client";
 
+import { getSupportLink } from "@/lib/app-url";
 import React, { useRef, useState } from 'react';
 import styles from "../../app/(public)/Landing.module.css";
 import Link from 'next/link';
@@ -84,14 +85,14 @@ export default function Footer() {
           <div>
             <h2 className="text-4xl md:text-5xl font-black tracking-tighter mb-6">
               Need Help? <br />
-              <span className="text-primary">Let's Connect.</span>
+              <span className="text-primary">Let&apos;s Connect.</span>
             </h2>
             <p className="text-lg text-muted-foreground font-medium mb-10 max-w-md leading-relaxed">
-              Our support team is active 24/7. Whether it's a dispute resolution or a feature request, we're here.
+              Use the contact form for support, incident reports, and feature requests.
             </p>
 
             <div className="space-y-6">
-              <a href="mailto:ahmadalkadri2002@gmail.com" className="flex items-center gap-4 group p-4 rounded-2xl bg-foreground/[0.05] border border-border/80 hover:border-primary/40 transition-all shadow-sm">
+              <a href={getSupportLink("SkillTrade support", "")} className="flex items-center gap-4 group p-4 rounded-2xl bg-foreground/[0.05] border border-border/80 hover:border-primary/40 transition-all shadow-sm">
                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
                   <Mail className="w-6 h-6" />
                 </div>
@@ -107,7 +108,7 @@ export default function Footer() {
                 </div>
                 <div>
                   <h4 className="font-black uppercase tracking-widest text-[10px] text-muted-foreground mb-0.5">Community</h4>
-                  <span className="text-base font-bold">10k+ Active Peers</span>
+                  <span className="text-base font-bold">Connect with other members</span>
                 </div>
               </div>
             </div>
@@ -120,7 +121,7 @@ export default function Footer() {
                   <CheckCircle className="w-8 h-8" />
                 </div>
                 <h3 className="text-2xl font-black mb-2">Message Sent</h3>
-                <p className="text-muted-foreground">We'll respond shortly.</p>
+                <p className="text-muted-foreground">We&apos;ll respond by email.</p>
               </div>
             ) : (
               <form className="space-y-4" onSubmit={handleSubmit}>

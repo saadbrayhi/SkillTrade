@@ -98,33 +98,3 @@ export async function setUserSkillVisibility(params: {
   updateTag(`profile-${userId}`);
   return updated;
 }
-
-export async function endorseUserSkill(params: {
-  userId: string;
-  skillId: string;
-}) {
-  const currentUserId = await getCurrentUserId();
-  if (!currentUserId) throw new Error("Not authenticated");
-
-  // In a fuller system you might ensure currentUserId has completed a swap
-  // with the target user for this skill before endorsing.
-  const updated = await prisma.userSkill.update({
-    where: {
-      userId_skillId: {
-        userId: params.userId,
-        skillId: params.skillId,
-      },
-    },
-    data: {
-      endorsementCount: {
-        increment: 1,
-      },
-      source: "ENDORSED",
-    },
-  });
-
-  updateTag(`profile-${params.userId}`);
-  return updated;
-}
-
-

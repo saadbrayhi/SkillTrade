@@ -70,7 +70,7 @@ export default function AIChatbot() {
             const response = await fetch('/api/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages: [...messages, userMsg] }),
+                body: JSON.stringify({ messages: [...messages.slice(-2), userMsg] }),
             });
 
             if (!response.ok) throw new Error('Failed to fetch response');
@@ -187,6 +187,7 @@ export default function AIChatbot() {
                                 type="text"
                                 aria-label="Query Strategic Intelligence"
                                 value={inputValue}
+                            maxLength={4000}
                                 onChange={(e) => setInputValue(e.target.value)}
                                 onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                                 placeholder="Consult intelligence orchestrator..."

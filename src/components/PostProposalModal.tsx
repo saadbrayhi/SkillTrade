@@ -27,8 +27,14 @@ import { createProposal, updateProposal } from "@/actions/proposal-actions";
 import { searchUnsplashImages } from "@/actions/unsplash-actions";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Proposal } from "@/types/dashboard";
+import type { Proposal, Skill } from "@/types/dashboard";
 
+
+type SelectableSkill = { id?: string; name?: string; skill?: Skill };
+
+function getSkillName(skill: SelectableSkill): string {
+  return skill.name || skill.skill?.name || "";
+}
 
 export function PostProposalModal({
   triggerClassName,
@@ -41,7 +47,7 @@ export function PostProposalModal({
 }: {
   triggerClassName?: string,
   buttonText?: string,
-  userSkills?: any[],
+  userSkills?: SelectableSkill[],
   proposal?: Proposal,
   isOpen?: boolean,
   onOpenChange?: (open: boolean) => void,
@@ -78,11 +84,11 @@ export function PostProposalModal({
       setDescription(proposal.description);
       setModality(proposal.modality === 'REMOTE' ? 'Remote' : 'In-Person');
 
-      const offered = Array.isArray(proposal.offeredSkills) ? proposal.offeredSkills : [proposal.offeredSkills];
-      setOfferedSkills(offered.map((s: any) => s.name || s.skill?.name).filter(Boolean));
+      const offered = proposal.offeredSkills ?? [];
+      setOfferedSkills(offered.map(getSkillName).filter(Boolean));
 
-      const needed = Array.isArray(proposal.neededSkills) ? proposal.neededSkills : [proposal.neededSkills];
-      setNeededSkills(needed.map((s: any) => s.name || s.skill?.name).filter(Boolean).join(', '));
+      const needed = proposal.neededSkills;
+      setNeededSkills(needed.map(getSkillName).filter(Boolean).join(', '));
 
       setImageUrl(proposal.imageUrl || "");
     } else if (isOpen && !proposal) {
@@ -137,7 +143,7 @@ export function PostProposalModal({
     e.preventDefault();
 
     // Auto-add any pending manual skill on submit
-    let currentOffered = [...offeredSkills];
+    const currentOffered = [...offeredSkills];
     if (manualOfferedSkill.trim() && !currentOffered.includes(manualOfferedSkill.trim())) {
       currentOffered.push(manualOfferedSkill.trim());
       setOfferedSkills(currentOffered);
@@ -441,8 +447,9 @@ export function PostProposalModal({
                     </SelectTrigger>
                     <SelectContent align="end" className="rounded-xl border-2 border-border z-[1000]">
                       {userSkills.map((s) => {
-                        const skillName = (s as any).skill?.name || s.name;
-                        const skillId = (s as any).skill?.id || s.id;
+                        const skillName = getSkillName(s);
+                        const skillId = s.skill?.id || s.id || skillName;
+                        if (!skillName) return null;
                         return (
                           <SelectItem key={skillId} value={skillName} className="font-bold">
                             {skillName}

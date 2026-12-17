@@ -5,7 +5,7 @@ import DashboardClientContent from "./client";
 import { redirect } from "next/navigation";
 import { logger } from "@/lib/logger";
 
-import { Proposal, Skill } from "@/types/dashboard";
+import type { Application, LeaderboardEntry, Proposal, Swap } from "@/types/dashboard";
 
 type DashboardSearchParams = {
   tab?: "browse" | "my-proposals" | "active-swaps" | "leaderboard";
@@ -22,8 +22,8 @@ export default async function DashboardPage({
 
   // --- FORMULA 1 MODE: Conditional Fetching ---
   const activeTab = params?.tab || "browse";
-  const search = params?.q ?? "";
-  const rawModality = params?.modality || "";
+  const search = typeof params?.q === "string" ? params.q.slice(0, 256) : "";
+  const rawModality = typeof params?.modality === "string" ? params.modality.slice(0, 32) : "";
 
   // Convert "ALL" or empty to undefined for API filter
   const modalityFilter = rawModality === "ALL" || rawModality === "" ? undefined : rawModality;
@@ -34,25 +34,30 @@ export default async function DashboardPage({
   }
 
   // Initialize empty containers
-  let overview: any = {
+  const overview: {
+    user: NonNullable<Awaited<ReturnType<typeof getDashboardUserBasic>>>;
+    proposals: Proposal[];
+    applications: Application[];
+    sentApplications: { proposalId: string }[];
+    swaps: Swap[];
+    leaderboard: LeaderboardEntry[];
+  } = {
     // Default minimal user for header
-    user: { id: userId, name: "User", avatarUrl: null, skills: [] },
+    user: { id: userId, name: "User", avatarUrl: null, industry: null, skills: [] },
     proposals: [],
     applications: [],
     sentApplications: [],
     swaps: [],
-    reputation: null,
     leaderboard: []
   };
-  let publicProposals: any[] = [];
-  let fetchedLeaderboard: any[] = [];
+  let publicProposals: Proposal[] = [];
 
   try {
     // 1. ALWAYS needed: User Context (fast)
     const userBasic = await getDashboardUserBasic();
     if (userBasic) overview.user = userBasic;
 
-    const promises: Promise<any>[] = [];
+    const promises: Promise<unknown>[] = [];
 
     // 2. CONDITIONAL Fetching based on Tab
     // "Browse" -> SentApps (filter), PublicProposals, Leaderboard
@@ -96,8 +101,8 @@ export default async function DashboardPage({
     // Execute all needed queries in parallel
     await Promise.all(promises);
 
-  } catch (error) {
-    logger.error("Error fetching dashboard data:", error);
+  } catch {
+    logger.error("Dashboard data could not be loaded.");
     return <div>Error loading dashboard. Please try again.</div>;
   }
 

@@ -64,7 +64,7 @@ export default function Spotlight({ proposals }: SpotlightProps) {
         const list = Array.isArray(skills) ? skills : [skills];
         const names = list.map(s => {
             if (typeof s === 'string') return s;
-            return (s as any).name || (s as any).skill?.name || "N/A";
+            return ("name" in s ? s.name : undefined) || ("skill" in s ? s.skill?.name : undefined) || "N/A";
         });
         if (names.length <= 2) return names.join(", ");
         return `${names.slice(0, 2).join(", ")} +${names.length - 2}`;

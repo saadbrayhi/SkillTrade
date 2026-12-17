@@ -1,139 +1,95 @@
-'use server';
+"use server";
 
+import { MediaType } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/auth";
-import { sendEmail } from "@/lib/email";
-import { MediaType } from "@prisma/client";
+import { isSafeChatAttachment } from "@/lib/chat-attachment";
 
-export type MessageMediaType = "IMAGE" | "VIDEO" | "DOCUMENT";
+const messageInput = z.object({
+    swapId: z.string().min(1).max(128),
+    content: z.string().max(5000),
+    mediaUrl: z.string().max(7_000_000).optional(),
+    mediaType: z.enum(MediaType).optional(),
+}).refine(value => {
+    if (value.mediaUrl || value.mediaType) {
+        return !!value.mediaUrl && !!value.mediaType && isSafeChatAttachment(value.mediaUrl, value.mediaType);
+    }
+    return !!value.content.trim();
+}, "Provide a message or a supported attachment.");
 
-export async function sendMessage(params: {
-    swapId: string;
-    content: string;
-    mediaUrl?: string;
-    mediaType?: MessageMediaType;
-}) {
+export async function sendMessage(input: z.input<typeof messageInput>) {
     const userId = await getCurrentUserId();
     if (!userId) throw new Error("Not authenticated");
+    const params = messageInput.parse(input);
 
-    const swap = await prisma.swap.findUnique({
-        where: { id: params.swapId },
-        include: {
-            teacher: true,
-            student: true,
-        },
-    });
-
-    if (!swap) throw new Error("Swap not found");
-
-    // Verify user is part of the swap
-    if (swap.teacherId !== userId && swap.studentId !== userId) {
-        throw new Error("Not authorized");
-    }
-
-    const receiverId = swap.teacherId === userId ? swap.studentId : swap.teacherId;
-    const receiver = swap.teacherId === userId ? swap.student : swap.teacher;
-
-    const message = await prisma.message.create({
-        data: {
-            content: params.content,
-            senderId: userId,
-            receiverId: receiverId,
-            swapId: params.swapId,
-            mediaUrl: params.mediaUrl,
-            mediaType: params.mediaType as MediaType,
-        },
-    });
-
-    // Create notification for receiver
-    const notification = await prisma.notification.create({
-        data: {
-            userId: receiverId,
-            type: "MESSAGE_RECEIVED",
-            message: `New message from ${swap.teacherId === userId ? swap.teacher.name : swap.student.name}`,
-            link: `/dashboard?tab=active-swaps&swapId=${params.swapId}`,
-        },
-    });
-
-    // OFFLINE EMAIL LOGIC (WITHOUT LAST SEEN COLUMN)
-    // Check for recent activity: last read notification or last sent message
-    const lastActivity = await prisma.$transaction([
-        prisma.notification.findFirst({
-            where: { userId: receiverId, isRead: true },
-            orderBy: { createdAt: 'desc' },
-            select: { createdAt: true }
-        }),
-        prisma.message.findFirst({
-            where: { senderId: receiverId },
-            orderBy: { createdAt: 'desc' },
-            select: { createdAt: true }
-        })
-    ]);
-
-    const latestTimestamp = [
-        lastActivity[0]?.createdAt,
-        lastActivity[1]?.createdAt
-    ].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0];
-
-    const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
-    const isOffline = !latestTimestamp || latestTimestamp < fifteenMinutesAgo;
-
-    if (isOffline && receiver.email) {
-        // Only send if no unread email notification was sent recently for this user
-        // (to avoid spamming on every message in a burst)
-        // For simplicity, we just send it if offline.
-        await sendEmail({
-            to: receiver.email,
-            subject: `New message from ${swap.teacherId === userId ? swap.teacher.name : swap.student.name}`,
-            html: `
-                <p style="font-size: 18px; color: #1e293b; font-weight: 600;">You have a new message! 📩</p>
-                <p><strong>${swap.teacherId === userId ? swap.teacher.name : swap.student.name}</strong> sent you a message:</p>
-                <div style="background-color: #f1f5f9; padding: 20px; border-radius: 12px; margin: 24px 0; font-style: italic; color: #334155;">
-                    "${params.content}"
-                </div>
-                <p>Reply directly on the platform to keep the sync moving.</p>
-            `,
-            text: `New message from ${swap.teacherId === userId ? swap.teacher.name : swap.student.name}: ${params.content}`
+    return prisma.$transaction(async tx => {
+        const swap = await tx.swap.findFirst({
+            where: { id: params.swapId, OR: [{ teacherId: userId }, { studentId: userId }] },
+            select: {
+                teacher: { select: { id: true, name: true } },
+                student: { select: { id: true, name: true } },
+            },
         });
-    }
+        if (!swap) throw new Error("Swap not found");
 
-    return message;
+        const isTeacher = swap.teacher.id === userId;
+        const sender = isTeacher ? swap.teacher : swap.student;
+        const receiver = isTeacher ? swap.student : swap.teacher;
+        const message = await tx.message.create({
+            data: { ...params, senderId: userId, receiverId: receiver.id },
+            select: { id: true },
+        });
+        await tx.notification.create({
+            data: {
+                userId: receiver.id,
+                type: "MESSAGE_RECEIVED",
+                message: `New message from ${sender.name ?? "your swap partner"}`,
+                link: `/dashboard?tab=active-swaps&swapId=${params.swapId}`,
+            },
+        });
+        return message;
+    });
 }
 
 export async function getSwapMessages(swapId: string) {
     const userId = await getCurrentUserId();
     if (!userId) throw new Error("Not authenticated");
+    const participant = { OR: [{ teacherId: userId }, { studentId: userId }] };
 
-    const swap = await prisma.swap.findUnique({
-        where: { id: swapId },
-    });
-
+    const swap = await prisma.swap.findFirst({ where: { id: swapId, ...participant }, select: { id: true } });
     if (!swap) throw new Error("Swap not found");
-    if (swap.teacherId !== userId && swap.studentId !== userId) {
-        throw new Error("Not authorized");
-    }
 
-    return prisma.message.findMany({
-        where: { swapId },
-        orderBy: { createdAt: "asc" },
-        include: {
-            sender: true,
-        },
+    const messages = await prisma.message.findMany({
+        where: { swapId, swap: participant },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        include: { sender: { select: { name: true } } },
     });
+    return messages.map(message => (
+        message.mediaUrl && message.mediaType && !isSafeChatAttachment(message.mediaUrl, message.mediaType)
+            ? { ...message, mediaUrl: null, mediaType: null }
+            : message
+    ));
 }
 
 export async function markMessagesAsRead(swapId: string) {
     const userId = await getCurrentUserId();
     if (!userId) throw new Error("Not authenticated");
 
-    return prisma.message.updateMany({
-        where: {
-            swapId,
-            receiverId: userId,
-            isRead: false,
-        },
-        data: {
-            isRead: true,
-        },
-    });
+    const [messages] = await prisma.$transaction([
+        prisma.message.updateMany({
+            where: { swapId, receiverId: userId, isRead: false },
+            data: { isRead: true },
+        }),
+        prisma.notification.updateMany({
+            where: {
+                userId,
+                type: "MESSAGE_RECEIVED",
+                link: `/dashboard?tab=active-swaps&swapId=${swapId}`,
+                isRead: false,
+            },
+            data: { isRead: true },
+        }),
+    ]);
+    return messages;
 }

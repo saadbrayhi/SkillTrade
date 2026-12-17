@@ -40,7 +40,7 @@ export default function AnimatedBackground() {
                     });
                 });
             };
-            window.addEventListener("mousemove", moveOrbs, { passive: true } as any);
+            window.addEventListener("mousemove", moveOrbs, { passive: true });
             return () => {
                 window.removeEventListener("mousemove", moveOrbs);
                 cancelAnimationFrame(rafId);
